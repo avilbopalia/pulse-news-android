@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#7DCFFF</color>
+    <color name="brand_on_primary">#00344F</color>
+    <color name="brand_primary_container">#0C4A6E</color>
+    <color name="brand_on_primary_container">#CDE9FF</color>
+    <color name="brand_secondary">#A9C7E0</color>
+    <color name="brand_on_secondary">#1A2C3D</color>
+    <color name="brand_secondary_container">#3C4B5E</color>
+    <color name="brand_on_secondary_container">#D8E6F5</color>
+    <color name="brand_background">#1A1B26</color>
+    <color name="brand_on_background">#E6EDF7</color>
+    <color name="brand_surface">#202331</color>
+    <color name="brand_on_surface">#E6EDF7</color>
+    <color name="brand_surface_variant">#2A3040</color>
+    <color name="brand_on_surface_variant">#A8B3C4</color>
+    <color name="brand_surface_container">#222736</color>
+    <color name="brand_surface_container_high">#272D3D</color>
+    <color name="brand_surface_container_highest">#2D3445</color>
+    <color name="brand_outline">#8A97AB</color>
+    <color name="brand_outline_variant">#414B5E</color>
+    <color name="brand_error">#FFB4AB</color>
+    <color name="brand_on_error">#690005</color>
+    <color name="brand_error_container">#93000A</color>
+    <color name="brand_on_error_container">#FFDAD6</color>
+
+    <color name="cat_world">#7DCFFF</color>
+    <color name="cat_india">#FB923C</color>
+    <color name="cat_gujarat">#4ADE80</color>
+    <color name="cat_tech">#A78BFA</color>
+    <color name="cat_ai">#C084FC</color>
+    <color name="cat_economy">#F59E0B</color>
+    <color name="cat_environment">#34D399</color>
+    <color name="cat_auto">#F87171</color>
+    <color name="cat_finance">#2DD4BF</color>
+    <color name="cat_health">#F472B6</color>
+    <color name="cat_entertainment">#E879F9</color>
+    <color name="cat_design">#FB923C</color>
+    <color name="cat_lifestyle">#A3E635</color>
+    <color name="cat_business">#FACC15</color>
+    <color name="cat_science">#22D3EE</color>
+
+    <color name="placeholder_start">#597DCFFF</color>
+    <color name="placeholder_end">#147DCFFF</color>
+    <color name="meta_points">#4ADE80</color>
+    <color name="highlight_bg">#80CCAA33</color>
+</resources>

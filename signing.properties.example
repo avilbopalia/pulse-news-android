@@ -1,0 +1,10 @@
+# Copy this file to signing.properties (git-ignored) and fill in your own values
+# to sign release builds. Never commit signing.properties or your keystore.
+#
+# Create a keystore with:
+#   keytool -genkeypair -v -keystore keystore/pulse-release.jks -alias pulse \
+#       -keyalg RSA -keysize 2048 -validity 10000
+storeFile=../keystore/pulse-release.jks
+storePassword=change-me
+keyAlias=pulse
+keyPassword=change-me

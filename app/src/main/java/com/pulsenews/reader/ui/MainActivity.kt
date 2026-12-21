@@ -1,0 +1,537 @@
+package com.pulsenews.reader.ui
+
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.os.Bundle
+import android.os.TransactionTooLargeException
+import android.view.ContextThemeWrapper
+import android.view.View
+import android.view.animation.LinearInterpolator
+import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.R as MaterialR
+import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.pulsenews.reader.R
+import com.pulsenews.reader.data.NewsSources
+import com.pulsenews.reader.data.Story
+import com.pulsenews.reader.databinding.ActivityMainBinding
+import com.pulsenews.reader.util.colorAttr
+import com.pulsenews.reader.util.dp
+import com.pulsenews.reader.util.timeAgo
+import kotlinx.coroutines.launch
+
+class MainActivity : BaseActivity(), FeedListener {
+    private lateinit var binding: ActivityMainBinding
+    private val vm: MainViewModel by viewModels()
+    private lateinit var adapter: FeedAdapter
+    private var layoutMode = ""
+    private var chipsSignature = ""
+    private var wasSearchOpen = false
+    private val autoReadIds = LinkedHashSet<String>()
+    private val autoReadTracker = AutoReadTracker()
+    private var refreshAnimator: ObjectAnimator? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        adapter = FeedAdapter(this)
+        binding.feedList.adapter = adapter
+        // Instant content changes (read grey-out), short slide-up for removals in unread view.
+        binding.feedList.itemAnimator = DefaultItemAnimator().apply {
+            supportsChangeAnimations = false
+            changeDuration = 0L
+            removeDuration = 100L
+            addDuration = 100L
+            moveDuration = 180L
+        }
+        binding.feedList.setHasFixedSize(false)
+        binding.swipeRefresh.setColorSchemeColors(colorAttr(MaterialR.attr.colorPrimary))
+        binding.swipeRefresh.setOnRefreshListener {
+            // No native spinner anywhere: the rotating top-bar icon is the only indicator.
+            binding.swipeRefresh.isRefreshing = false
+            vm.refreshManual()
+        }
+        attachSwipeActions()
+        attachAutoReadOnScroll()
+        setupButtons()
+        setupSearch()
+        setupBackHandler()
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                vm.ui.collect { render(it) }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (graph.repository.hasStaleSources() && !graph.repository.refreshing.value) {
+            graph.repository.refresh(manual = false)
+        }
+    }
+
+    override fun onPause() {
+        flushAutoRead()
+        refreshAnimator?.cancel()
+        if (::binding.isInitialized) binding.btnRefresh.rotation = 0f
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        refreshAnimator?.cancel()
+        refreshAnimator = null
+        super.onDestroy()
+    }
+
+    private fun setupButtons() {
+        binding.btnSearch.setOnClickListener { vm.openSearch() }
+        binding.btnCloseSearch.setOnClickListener { vm.closeSearch() }
+        binding.btnClearQuery.setOnClickListener { vm.setQuery("") }
+        binding.btnSort.setOnClickListener { vm.toggleSort() }
+        binding.btnRefresh.setOnClickListener { vm.refreshManual() }
+        binding.btnSaved.setOnClickListener { vm.toggleSavedTab() }
+        binding.btnSources.setOnClickListener {
+            startActivity(Intent(this, SourcesActivity::class.java))
+        }
+        binding.btnLayout.setOnClickListener { showLayoutMenu() }
+        binding.btnMore.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+    }
+
+    private fun setupSearch() {
+        binding.searchInput.doAfterTextChanged { editable ->
+            val text = editable?.toString().orEmpty()
+            if (text != vm.ui.value.query) vm.setQuery(text)
+        }
+    }
+
+    private fun setupBackHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (vm.ui.value.searchOpen) {
+                    vm.closeSearch()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+    }
+
+    private fun render(state: UiState) {
+        binding.normalBar.visibility = if (state.searchOpen) View.GONE else View.VISIBLE
+        binding.searchBar.visibility = if (state.searchOpen) View.VISIBLE else View.GONE
+        if (binding.searchInput.text.toString() != state.query) {
+            binding.searchInput.setText(state.query)
+            binding.searchInput.setSelection(state.query.length)
+        }
+        binding.btnClearQuery.visibility = if (state.query.isEmpty()) View.GONE else View.VISIBLE
+        handleSearchFocus(state.searchOpen)
+
+        binding.btnSort.setImageResource(if (state.sort == "hot") R.drawable.ic_fire else R.drawable.ic_clock)
+        binding.btnLayout.setImageResource(layoutIcon(state.layout))
+        binding.btnSaved.setImageResource(
+            if (state.category == "saved") R.drawable.ic_bookmark else R.drawable.ic_bookmark_off
+        )
+        val accent = colorAttr(MaterialR.attr.colorPrimary)
+        val muted = colorAttr(MaterialR.attr.colorOnSurfaceVariant)
+        binding.btnSaved.imageTintList = ColorStateList.valueOf(
+            if (state.category == "saved") accent else muted
+        )
+        binding.savedBadge.visibility = if (state.savedCount > 0) View.VISIBLE else View.GONE
+        binding.savedBadge.text = if (state.savedCount > 99) "99+" else state.savedCount.toString()
+
+        updateChips(state)
+        updateLayoutManager(state.layout)
+        // Keep pull-to-refresh usable, but let the top bar own the visible status so a long
+        // refresh never blocks the whole feed with a large spinner. The refresh icon and the
+        // story count share one slot (never both), so the fixed-width top bar cannot overflow.
+        binding.swipeRefresh.isRefreshing = false
+        when {
+            state.refreshing -> {
+                binding.btnRefresh.visibility = View.VISIBLE
+                binding.btnRefresh.isEnabled = false
+                binding.storyCount.visibility = View.GONE
+                binding.storyCount.isFocusable = false
+                binding.storyCount.isClickable = false
+                binding.storyCount.setOnClickListener(null)
+            }
+            state.news.isEmpty() -> {
+                // The body already shows the specific empty/error message; keep the refresh
+                // affordance itself instead of a misleading count.
+                binding.btnRefresh.visibility = View.VISIBLE
+                binding.btnRefresh.isEnabled = true
+                binding.storyCount.visibility = View.GONE
+                binding.storyCount.isFocusable = false
+                binding.storyCount.isClickable = false
+                binding.storyCount.setOnClickListener(null)
+            }
+            else -> {
+                binding.btnRefresh.visibility = View.GONE
+                binding.storyCount.visibility = View.VISIBLE
+                val countText = resources.getQuantityString(
+                    R.plurals.stories_count, state.totalNews, state.totalNews,
+                )
+                // Full label only where it fits; small screens and large font scales get the
+                // bare number (the full text remains the content description).
+                val wideBar = resources.configuration.screenWidthDp >= 360 &&
+                    resources.configuration.fontScale < 1.15f
+                binding.storyCount.text = if (wideBar) countText else state.totalNews.toString()
+                binding.storyCount.contentDescription =
+                    getString(R.string.cd_story_count_refresh, countText)
+                binding.storyCount.isEnabled = true
+                binding.storyCount.isFocusable = true
+                binding.storyCount.isClickable = true
+                binding.storyCount.setOnClickListener { vm.refreshManual() }
+            }
+        }
+        setRefreshIconRotating(state.refreshing)
+        if (state.pendingNew) applyPendingIfAtTop()
+        adapter.submitList(FeedRows.build(state))
+    }
+
+    /** Rotates the top-bar refresh icon only while a refresh runs; resets when it stops. */
+    private fun setRefreshIconRotating(rotating: Boolean) {
+        if (!rotating || !ValueAnimator.areAnimatorsEnabled()) {
+            refreshAnimator?.cancel()
+            refreshAnimator = null
+            binding.btnRefresh.rotation = 0f
+            return
+        }
+        val animator = refreshAnimator ?: ObjectAnimator.ofFloat(
+            binding.btnRefresh, View.ROTATION, 0f, 360f,
+        ).apply {
+            duration = 800L
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.RESTART
+            interpolator = LinearInterpolator()
+        }.also { refreshAnimator = it }
+        if (!animator.isRunning) animator.start()
+    }
+
+    private fun handleSearchFocus(open: Boolean) {
+        if (open == wasSearchOpen) return
+        wasSearchOpen = open
+        val imm = ContextCompat.getSystemService(this, InputMethodManager::class.java)
+        if (open) {
+            binding.searchInput.requestFocus()
+            binding.searchInput.postDelayed({
+                imm?.showSoftInput(binding.searchInput, InputMethodManager.SHOW_IMPLICIT)
+            }, 100)
+        } else {
+            imm?.hideSoftInputFromWindow(binding.searchInput.windowToken, 0)
+            binding.searchInput.clearFocus()
+        }
+    }
+
+    private fun updateChips(state: UiState) {
+        val signature = listOf(
+            state.category, state.categories.joinToString(","), state.srcFilter,
+            state.srcFilterName, state.unreadOnly, state.hasPriority,
+        ).joinToString("|")
+        if (signature == chipsSignature) return
+        chipsSignature = signature
+        val container = binding.chipContainer
+        container.removeAllViews()
+        if (state.srcFilter.isNotEmpty()) {
+            container.addView(filterChip(state.srcFilterName.ifBlank { state.srcFilter }) {
+                vm.clearSourceFilter()
+            })
+        }
+        if (state.unreadOnly) {
+            container.addView(filterChip(getString(R.string.unread_only)) {
+                vm.setUnreadOnly(false)
+            })
+        }
+        container.addView(categoryChip(getString(R.string.all), state.category == "all") {
+            vm.setCategory("all")
+        })
+        container.addView(categoryChip(getString(R.string.unread), state.category == "unread") {
+            vm.setCategory("unread")
+        })
+        if (state.hasPriority) {
+            container.addView(categoryChip(getString(R.string.prio_chip), state.category == "priority") {
+                vm.setCategory("priority")
+            })
+        }
+        state.categories.forEach { cat ->
+            container.addView(categoryChip(categoryLabel(this, cat), state.category == cat) {
+                vm.setCategory(cat)
+            })
+        }
+    }
+
+    private fun categoryChip(text: String, selected: Boolean, onClick: () -> Unit): Chip {
+        val chip = Chip(ContextThemeWrapper(this, R.style.Widget_Pulse_Chip))
+        chip.text = text
+        chip.isCheckable = true
+        chip.isChecked = selected
+        styleChip(chip)
+        chip.setOnClickListener { onClick() }
+        return chip
+    }
+
+    private fun filterChip(text: String, onClose: () -> Unit): Chip {
+        val chip = Chip(ContextThemeWrapper(this, R.style.Widget_Pulse_Chip))
+        chip.text = text
+        chip.isChecked = true
+        chip.isCloseIconVisible = true
+        styleChip(chip)
+        chip.setOnCloseIconClickListener { onClose() }
+        chip.setOnClickListener { onClose() }
+        return chip
+    }
+
+    private fun styleChip(chip: Chip) {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        chip.chipBackgroundColor = ColorStateList(
+            states,
+            intArrayOf(
+                colorAttr(MaterialR.attr.colorPrimaryContainer),
+                colorAttr(MaterialR.attr.colorSurface),
+            ),
+        )
+        chip.setTextColor(
+            ColorStateList(
+                states,
+                intArrayOf(
+                    colorAttr(MaterialR.attr.colorOnPrimaryContainer),
+                    colorAttr(MaterialR.attr.colorOnSurfaceVariant),
+                ),
+            )
+        )
+        chip.chipStrokeColor = ColorStateList(
+            states,
+            intArrayOf(Color.TRANSPARENT, colorAttr(MaterialR.attr.colorOutlineVariant)),
+        )
+        chip.chipStrokeWidth = dp(1f).toFloat()
+        chip.isCheckedIconVisible = false
+        chip.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { marginEnd = dp(6f) }
+    }
+
+    private fun updateLayoutManager(layout: Int) {
+        val wide = resources.configuration.screenWidthDp > 600
+        val grid = layout == 1 || (wide && layout != 2)
+        val mode = "$layout-$grid"
+        if (mode == layoutMode) return
+        layoutMode = mode
+        binding.feedList.layoutManager = if (grid) {
+            GridLayoutManager(this, 2).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int {
+                        if (position >= adapter.itemCount) return 1
+                        return if (FeedRows.isFullSpan(adapter.rowAt(position))) 2 else 1
+                    }
+                }
+            }
+        } else {
+            LinearLayoutManager(this)
+        }
+    }
+
+    private fun attachSwipeActions() {
+        val helper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder,
+            ): Boolean = false
+
+            override fun getMovementFlags(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+            ): Int {
+                val holder = viewHolder as? FeedAdapter.StoryVH ?: return 0
+                if (holder.bound?.muted == true) return 0
+                return makeMovementFlags(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT)
+            }
+
+            override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = 0.28f
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val holder = viewHolder as? FeedAdapter.StoryVH ?: return
+                val story = holder.bound ?: return
+                val state = vm.ui.value
+                val removing = if (direction == ItemTouchHelper.RIGHT) {
+                    state.category == "unread" || (state.unreadOnly && state.category != "saved")
+                } else {
+                    state.category == "saved" && state.savedIds.contains(story.id)
+                }
+                // Do not let ItemTouchHelper spring the row back before ListAdapter removes it:
+                // hide the swiped row and let the following rows slide up into its space.
+                if (removing) viewHolder.itemView.visibility = View.INVISIBLE
+                if (direction == ItemTouchHelper.LEFT) {
+                    onToggleSave(story)
+                } else {
+                    // Outside unread-only views this keeps the row in place, just greyed out.
+                    vm.toggleRead(story)
+                }
+            }
+        })
+        helper.attachToRecyclerView(binding.feedList)
+    }
+
+    /**
+     * Feedly-style auto-read in every category and layout. Only the first visible position is
+     * queried while scrolling; ids are batched and persisted once when scrolling becomes idle.
+     */
+    private fun attachAutoReadOnScroll() {
+        binding.feedList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                val first = manager.findFirstVisibleItemPosition()
+                val enabled = graph.settings.autoReadOnScroll.value
+                autoReadIds.addAll(
+                    autoReadTracker.update(adapter.currentList, first, forward = enabled && dy > 0)
+                )
+                if (dy > 0) {
+                    val last = manager.findLastVisibleItemPosition()
+                    if (last != RecyclerView.NO_POSITION && last >= adapter.itemCount - 6) {
+                        vm.loadMore()
+                    }
+                }
+            }
+
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    flushAutoRead()
+                    applyPendingIfAtTop()
+                }
+            }
+        })
+    }
+
+    /** Apply background updates automatically only when the user is at the top of the feed. */
+    private fun applyPendingIfAtTop() {
+        if (!vm.ui.value.pendingNew) return
+        val manager = binding.feedList.layoutManager as? LinearLayoutManager
+        val first = manager?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
+        if (first == 0 || first == RecyclerView.NO_POSITION) vm.applyPending()
+    }
+
+    private fun flushAutoRead() {
+        if (autoReadIds.isEmpty()) return
+        graph.settings.markAllRead(autoReadIds)
+        autoReadIds.clear()
+    }
+
+    // ---------- FeedListener ----------
+    override fun onOpen(story: Story) {
+        val current = vm.ui.value.news
+        val queue = if (current.any { it.id == story.id }) current else listOf(story) + current
+        try {
+            startActivity(ReaderActivity.createIntent(this, story, queue))
+        } catch (_: TransactionTooLargeException) {
+            // Belt and braces: the queue is in-memory now, but never let an oversized
+            // payload keep the user from opening the story.
+            startActivity(ReaderActivity.createIntent(this, story, listOf(story)))
+        }
+    }
+
+    override fun onLongPress(story: Story, anchor: View) {
+        val saved = vm.ui.value.savedIds.contains(story.id)
+        val options = arrayOf(
+            getString(if (saved) R.string.cd_bookmarked else R.string.cd_bookmark),
+            getString(R.string.more_from, story.src),
+            getString(R.string.share),
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(story.src)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> onToggleSave(story)
+                    1 -> vm.setSourceFilter(story.srcId, story.src)
+                    2 -> onShare(story)
+                }
+            }
+            .show()
+    }
+
+    override fun onToggleSave(story: Story) {
+        val before = graph.settings.saved.value
+        val nowSaved = vm.toggleSaved(story)
+        Snackbar.make(
+            binding.root,
+            getString(if (nowSaved) R.string.saved_story else R.string.removed),
+            Snackbar.LENGTH_LONG,
+        ).setAction(R.string.undo) { vm.restoreSaved(before) }.show()
+    }
+
+    override fun onShare(story: Story) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${story.title}\n${story.url}")
+            putExtra(Intent.EXTRA_SUBJECT, story.title)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share)))
+    }
+
+    override fun onCoverage(story: Story) {
+        val cluster = story.cluster.ifEmpty { listOf(story) }
+        val labels = cluster.map { "${it.src}: ${it.title}" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.coverage)
+            .setItems(labels) { _, which ->
+                val selected = cluster[which]
+                onOpen(selected.copy(cluster = cluster))
+            }
+            .show()
+    }
+
+    override fun onSortClick() = vm.sortRowClick()
+
+    override fun onApplyPending() = vm.applyPending()
+
+    override fun onEmptyAction(action: String) {
+        when (action) {
+            "sources" -> startActivity(Intent(this, SourcesActivity::class.java))
+            "retry" -> vm.refreshManual()
+            "clear" -> vm.setQuery("")
+        }
+    }
+
+    // ---------- Menus ----------
+
+    private fun showLayoutMenu() {
+        val popup = PopupMenu(this, binding.btnLayout)
+        val labels = listOf(R.string.lay_list, R.string.lay_cards, R.string.lay_magazine, R.string.lay_compact)
+        labels.forEachIndexed { index, label ->
+            popup.menu.add(0, index, index, getString(label)).isCheckable = true
+        }
+        popup.menu.setGroupCheckable(0, true, true)
+        popup.menu.findItem(vm.ui.value.layout)?.isChecked = true
+        popup.setOnMenuItemClickListener { item ->
+            vm.setLayout(item.itemId)
+            true
+        }
+        popup.show()
+    }
+
+}

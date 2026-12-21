@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pulse News</string>
+
+    <!-- Feed -->
+    <string name="sources">sources</string>
+    <string name="all">all</string>
+    <string name="world">world</string>
+    <string name="tech">tech</string>
+    <string name="ai_cs">AI + CS</string>
+    <string name="economy">economy</string>
+    <string name="environment">environment</string>
+    <string name="auto_ev">auto + EV</string>
+    <string name="finance">finance</string>
+    <string name="health">health</string>
+    <string name="entertainment">entertainment</string>
+    <string name="design">design</string>
+    <string name="lifestyle">lifestyle</string>
+    <string name="india">india</string>
+    <string name="gujarat">gujarat</string>
+    <string name="business">business</string>
+    <string name="science">science</string>
+    <string name="hot">hot</string>
+    <string name="fresh">new</string>
+    <string name="order_hot">hot · points + recency</string>
+    <string name="order_new">new · newest first</string>
+    <string name="no_sources">no sources on</string>
+    <string name="no_news">no news yet</string>
+    <string name="feeds_failed">the news feeds didn\'t load</string>
+    <string name="try_again">try again</string>
+    <string name="loading">loading…</string>
+    <string name="article_failed">the article didn\'t load</string>
+    <string name="open_original">open original ↗</string>
+    <string name="saved">saved</string>
+    <string name="saved_empty">no saved stories yet</string>
+    <string name="saved_hint">long-press or swipe left on a story to save</string>
+    <string name="search">search…</string>
+    <string name="next">next</string>
+    <string name="share">share</string>
+    <string name="min_read">min read</string>
+    <string name="mark_all">mark all read</string>
+    <string name="clear_read">clear read</string>
+    <string name="clear">clear</string>
+    <string name="back">back</string>
+    <string name="close_search">close search</string>
+    <string name="no_match">no match for “%1$s”</string>
+    <string name="text_size">text size</string>
+    <string name="refresh">refresh</string>
+    <plurals name="stories_count">
+        <item quantity="one">%1$d story</item>
+        <item quantity="other">%1$d stories</item>
+    </plurals>
+    <string name="cd_story_count_refresh">%1$s, tap to refresh</string>
+    <string name="scroll_more">Showing %1$d of %2$d · keep scrolling for more</string>
+    <string name="all_caught_up">you\'re all caught up</string>
+    <string name="clear_outlet">clear outlet</string>
+    <string name="layout">layout</string>
+    <string name="lay_list">list</string>
+    <string name="lay_cards">cards</string>
+    <string name="lay_magazine">magazine</string>
+    <string name="lay_compact">compact</string>
+    <string name="unread_only">unread only</string>
+    <string name="priority">priority</string>
+    <string name="mute_ph">mute a keyword…</string>
+    <string name="unread">unread</string>
+    <string name="prio_chip">priority</string>
+    <string name="undo">undo</string>
+    <string name="marked_read">marked read</string>
+    <string name="marked_unread">marked unread</string>
+    <string name="saved_story">saved</string>
+    <string name="cleared_read">cleared read</string>
+    <string name="font">font</string>
+    <string name="font_sans">sans</string>
+    <string name="font_serif">serif</string>
+    <string name="font_mono">mono</string>
+    <string name="theme">theme</string>
+    <string name="theme_auto">auto</string>
+    <string name="theme_paper">paper</string>
+    <string name="theme_oled">oled</string>
+    <string name="coverage">coverage</string>
+    <string name="highlights">highlights</string>
+    <string name="add_note">add note…</string>
+    <string name="copy_notes">copy notes</string>
+    <string name="watch_ph">alert keyword…</string>
+    <string name="muffle_muted">hide muted stories</string>
+    <string name="custom_feeds">custom RSS</string>
+    <string name="custom_ph">https://…/feed.xml</string>
+    <string name="export_opml">copy OPML</string>
+    <string name="stats">today</string>
+    <string name="read_count">read</string>
+    <string name="new_stories">New stories · tap to update</string>
+    <string name="removed">removed</string>
+    <string name="continued">… continued on the original page</string>
+    <string name="more_from">more from %1$s</string>
+    <string name="news">news</string>
+    <string name="updated">updated</string>
+    <string name="reads">reads</string>
+    <string name="just_now">now</string>
+    <string name="minutes_short">%1$dm</string>
+    <string name="hours_short">%1$dh</string>
+    <string name="days_short">%1$dd</string>
+    <string name="rss">RSS</string>
+
+    <!-- AI -->
+
+    <!-- Sources -->
+    <string name="mutes_title">Filters &amp; watchlist</string>
+    <string name="mute_hint">Stories containing a muted word are dimmed. Turn on “hide muted stories” to remove them.</string>
+    <string name="watch_hint">You get a notification when a new headline contains an alert keyword.</string>
+    <string name="feed_limit">Up to 3 custom feeds</string>
+    <string name="invalid_url">Enter an https:// feed URL</string>
+    <string name="duplicate_feed">That feed is already added</string>
+    <string name="copied">Copied to clipboard</string>
+    <string name="opml_copied">OPML copied to clipboard</string>
+    <string name="today_reads">%1$d read today</string>
+    <string name="updated_time">%1$s %2$s</string>
+    <string name="notifications_disabled">Notifications are off. Enable them to get watchlist alerts.</string>
+
+    <!-- Settings -->
+    <string name="settings">settings</string>
+    <string name="appearance">appearance</string>
+    <string name="theme_system">system</string>
+    <string name="theme_light">light</string>
+    <string name="theme_dark">dark</string>
+    <string name="theme_oled_full">dark · pure black</string>
+    <string name="notifications">notifications</string>
+    <string name="watch_notifications">watchlist alerts</string>
+    <string name="watch_notifications_hint">Notify when a new story matches one of your alert keywords.</string>
+    <string name="storage">storage &amp; data</string>
+    <string name="clear_cache">clear article cache</string>
+    <string name="clear_cache_hint">Removes downloaded article text. Saved stories stay in your list.</string>
+    <string name="cache_cleared">article cache cleared</string>
+    <string name="about">about</string>
+    <string name="about_text">Pulse News reads public RSS and JSON feeds directly from their publishers. No account, no tracking, no analytics. Article text is cached on this device for offline reading.</string>
+    <string name="version">Version %1$s</string>
+    <string name="read_reset_done">read state cleared</string>
+    <string name="swipe_right_read">swipe right to mark read, left to save</string>
+    <string name="auto_read_scroll">mark read as you scroll</string>
+    <string name="reading">reading</string>
+    <string name="auto_read_scroll_hint">Stories that scroll completely off the top are marked read when scrolling stops. Runs only while you scroll; no background work.</string>
+
+    <!-- Reader -->
+    <string name="loading_article">loading article…</string>
+    <string name="reader_options">Reader options</string>
+    <string name="note_title">Highlight</string>
+    <string name="save">save</string>
+    <string name="remove">remove</string>
+    <string name="cancel">cancel</string>
+    <string name="highlight_saved">highlight saved</string>
+    <string name="highlight_removed">highlight removed</string>
+    <string name="notes_copied">highlights copied</string>
+    <string name="share_story">share story</string>
+    <string name="open_image">open image</string>
+
+    <!-- Notifications -->
+    <string name="channel_watchlist">Watchlist alerts</string>
+    <string name="channel_watchlist_desc">Alerts when new stories match your alert keywords</string>
+    <string name="notification_permission_hint">Allow notifications to receive watchlist alerts.</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_search">search</string>
+    <string name="cd_refresh">refresh</string>
+    <string name="cd_saved">saved stories</string>
+    <string name="cd_sources">sources and filters</string>
+    <string name="cd_settings">settings</string>
+    <string name="cd_sort">change order</string>
+    <string name="cd_layout">change layout</string>
+    <string name="cd_back">back</string>
+    <string name="cd_share">share</string>
+    <string name="cd_bookmark">save story</string>
+    <string name="cd_bookmarked">remove saved story</string>
+    <string name="cd_text_options">text size, font and theme</string>
+    <string name="cd_close">close</string>
+    <string name="cd_add">add</string>
+    <string name="cd_priority">priority outlet</string>
+    <string name="cd_story_image">story image</string>
+    <string name="cd_remove">remove</string>
+</resources>

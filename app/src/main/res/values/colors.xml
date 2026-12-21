@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand palette (light) -->
+    <color name="brand_primary">#1565C0</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_primary_container">#D6E7FF</color>
+    <color name="brand_on_primary_container">#0A2F5A</color>
+    <color name="brand_secondary">#52677D</color>
+    <color name="brand_on_secondary">#FFFFFF</color>
+    <color name="brand_secondary_container">#D6E4F0</color>
+    <color name="brand_on_secondary_container">#0F1D2A</color>
+    <color name="brand_background">#F6F8FB</color>
+    <color name="brand_on_background">#12161C</color>
+    <color name="brand_surface">#FFFFFF</color>
+    <color name="brand_on_surface">#12161C</color>
+    <color name="brand_surface_variant">#E7ECF2</color>
+    <color name="brand_on_surface_variant">#5B6470</color>
+    <color name="brand_surface_container">#EDF1F6</color>
+    <color name="brand_surface_container_high">#E6EBF1</color>
+    <color name="brand_surface_container_highest">#E0E5EC</color>
+    <color name="brand_outline">#737D8C</color>
+    <color name="brand_outline_variant">#C3CBD6</color>
+    <color name="brand_error">#BA1A1A</color>
+    <color name="brand_on_error">#FFFFFF</color>
+    <color name="brand_error_container">#FFDAD6</color>
+    <color name="brand_on_error_container">#410002</color>
+
+    <!-- Category accents -->
+    <color name="cat_world">#1565C0</color>
+    <color name="cat_india">#C2410C</color>
+    <color name="cat_gujarat">#15803D</color>
+    <color name="cat_tech">#6D28D9</color>
+    <color name="cat_ai">#9333EA</color>
+    <color name="cat_economy">#B45309</color>
+    <color name="cat_environment">#047857</color>
+    <color name="cat_auto">#DC2626</color>
+    <color name="cat_finance">#0F766E</color>
+    <color name="cat_health">#DB2777</color>
+    <color name="cat_entertainment">#C026D3</color>
+    <color name="cat_design">#EA580C</color>
+    <color name="cat_lifestyle">#65A30D</color>
+    <color name="cat_business">#A16207</color>
+    <color name="cat_science">#0E7490</color>
+
+    <!-- Reader themes -->
+    <color name="reader_paper_bg">#F4ECD8</color>
+    <color name="reader_paper_fg">#2B241B</color>
+    <color name="reader_paper_muted">#6B5D4D</color>
+    <color name="reader_oled_bg">#000000</color>
+    <color name="reader_oled_fg">#EAEAEA</color>
+    <color name="reader_oled_muted">#8E8E93</color>
+    <color name="highlight_bg">#66FFCC66</color>
+
+    <!-- OLED app theme -->
+    <color name="oled_background">#000000</color>
+    <color name="oled_surface">#050505</color>
+    <color name="oled_surface_variant">#161616</color>
+    <color name="oled_surface_container">#0A0A0A</color>
+    <color name="oled_surface_container_high">#111111</color>
+    <color name="oled_surface_container_highest">#1A1A1A</color>
+    <color name="oled_outline">#8A94A3</color>
+    <color name="oled_outline_variant">#3A414D</color>
+
+    <color name="placeholder_start">#331565C0</color>
+    <color name="placeholder_end">#0D1565C0</color>
+    <color name="meta_points">#15803D</color>
+    <color name="icon_bg">#1A1B26</color>
+    <color name="white">#FFFFFF</color>
+</resources>
