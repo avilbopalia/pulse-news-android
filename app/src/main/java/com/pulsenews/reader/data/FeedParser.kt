@@ -23,6 +23,8 @@ private val TRACKING_IMAGE = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val BAD_THUMB_HOST = Regex("ndtvimg\\.com|toiimg\\.com|images\\.ft\\.com", RegexOption.IGNORE_CASE)
+private val XML_CONTROL_CHARS = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")
+private val UNESCAPED_AMP = Regex("&(?!(?:amp|lt|gt|quot|apos|#\\d+|#x[0-9a-fA-F]+);)")
 
 fun sanitizeImageUrl(raw: String?, thumb: Boolean = false): String {
     var url = raw?.trim().orEmpty()
@@ -49,8 +51,8 @@ object FeedParser {
         val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
         val cleanedXml = xml
             .removePrefix("\uFEFF")
-            .replace(Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]"), "")
-            .replace(Regex("&(?!(?:amp|lt|gt|quot|apos|#\\d+|#x[0-9a-fA-F]+);)"), "&amp;")
+            .replace(XML_CONTROL_CHARS, "")
+            .replace(UNESCAPED_AMP, "&amp;")
         parser.setInput(StringReader(cleanedXml))
         val stories = mutableListOf<Story>()
         var inItem = false
@@ -76,23 +78,24 @@ object FeedParser {
             }
             if (url.isBlank()) url = guid.toString().trim()
             val rawDesc = if (description.isNotBlank()) description.toString() else content.toString()
+            val contentStr = content.toString()
             val doc = Jsoup.parseBodyFragment(rawDesc)
             val summary = cleanInlineText(doc.text()).take(600)
             var image = sanitizeImageUrl(thumb, thumb = true)
             if (image.isBlank()) {
+                val img = doc.select("img").firstOrNull()
                 image = sanitizeImageUrl(
-                    doc.select("img").firstOrNull()?.attr("src")
-                        ?: doc.select("img").firstOrNull()?.attr("data-src"),
+                    img?.attr("src") ?: img?.attr("data-src"),
                     thumb = true,
                 )
             }
-            if (image.isBlank() && content.isNotBlank() && rawDesc != content.toString()) {
+            if (image.isBlank() && content.isNotBlank() && rawDesc != contentStr) {
                 // Many feeds (The Verge, NASA, TechCrunch) put the photo in content:encoded,
                 // while the shorter description holds only the summary.
-                val contentDoc = Jsoup.parseBodyFragment(content.toString())
+                val contentDoc = Jsoup.parseBodyFragment(contentStr)
+                val img = contentDoc.select("img").firstOrNull()
                 image = sanitizeImageUrl(
-                    contentDoc.select("img").firstOrNull()?.attr("src")
-                        ?: contentDoc.select("img").firstOrNull()?.attr("data-src"),
+                    img?.attr("src") ?: img?.attr("data-src"),
                     thumb = true,
                 )
             }

@@ -9,6 +9,13 @@ import java.net.URLEncoder
 
 data class Extraction(val blocks: List<ArticleBlock>, val truncated: Boolean = false)
 
+private val IMAGE_NUMBER_RE = Regex("(?i)^image \\d+$")
+private val IMAGE_NUMBER_PREFIX_RE = Regex("^Image \\d+: ")
+private val BLANK_LINE_RE = Regex("\n\\s*\n")
+private val HASH_PREFIX_RE = Regex("^#+\\s*")
+private val QUOTE_PREFIX_RE = Regex("^>\\s*")
+private val HORIZONTAL_SPACE_RE = Regex("[ \\t]+")
+
 /** Clean-reader extraction: local HTML parsing first, r.jina.ai markdown as fallback. */
 class ArticleExtractor(private val network: Network) {
 
@@ -145,7 +152,7 @@ class ArticleExtractor(private val network: Network) {
             val clean = sanitizeImageUrl(url)
             if (clean.isBlank() || !seen.add("img$clean")) return
             val cap = cleanInlineText(caption.ifBlank { element.attr("alt") }).let {
-                if (it.equals("image", true) || it.matches(Regex("(?i)image \\d+"))) "" else it
+                if (it.equals("image", true) || it.matches(IMAGE_NUMBER_RE)) "" else it
             }
             blocks.add(ArticleBlock(ArticleBlockType.IMAGE, imageUrl = clean, caption = cap))
             images++
@@ -190,7 +197,7 @@ class ArticleExtractor(private val network: Network) {
             markdown.substringAfter(marker).trim()
         } else markdown.trim()
         if (body.isBlank()) return Extraction(emptyList())
-        val paragraphs = body.replace("\r", "").split(Regex("\n\\s*\n"))
+        val paragraphs = body.replace("\r", "").split(BLANK_LINE_RE)
             .map { it.trim() }.filter { it.isNotBlank() }
         val blocks = mutableListOf<ArticleBlock>()
         var images = 0
@@ -199,8 +206,8 @@ class ArticleExtractor(private val network: Network) {
                 if (images >= 12) return@forEach
                 val url = sanitizeImageUrl(match.groupValues[2])
                 if (url.isBlank()) return@forEach
-                var caption = cleanInlineText(match.groupValues[1]).replace(Regex("^Image \\d+: "), "")
-                if (caption.matches(Regex("(?i)^image \\d+$"))) caption = ""
+                var caption = cleanInlineText(match.groupValues[1]).replace(IMAGE_NUMBER_PREFIX_RE, "")
+                if (caption.matches(IMAGE_NUMBER_RE)) caption = ""
                 blocks.add(ArticleBlock(ArticleBlockType.IMAGE, imageUrl = url, caption = caption))
                 images++
             }
@@ -220,14 +227,14 @@ class ArticleExtractor(private val network: Network) {
             text = text.replace("**", "").replace("__", "").replace("~~", "")
             val lines = text.lines().map { line ->
                 when {
-                    line.trimStart().startsWith("#") -> line.trim().replace(Regex("^#+\\s*"), "")
+                    line.trimStart().startsWith("#") -> line.trim().replace(HASH_PREFIX_RE, "")
                     line.trimStart().startsWith("- ") || line.trimStart().startsWith("* ") ->
                         "• " + line.trimStart().substring(2)
-                    type == ArticleBlockType.QUOTE -> line.replace(Regex("^>\\s*"), "")
+                    type == ArticleBlockType.QUOTE -> line.replace(QUOTE_PREFIX_RE, "")
                     else -> line
                 }
             }
-            val cleaned = lines.joinToString("\n") { it.replace(Regex("[ \\t]+"), " ").trim() }.trim()
+            val cleaned = lines.joinToString("\n") { it.replace(HORIZONTAL_SPACE_RE, " ").trim() }.trim()
             if (cleaned.isBlank()) return@forEach
             if (type == ArticleBlockType.PARAGRAPH &&
                 (cleaned.length < 25 || boilerplate.containsMatchIn(cleaned))

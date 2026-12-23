@@ -9,12 +9,14 @@ import com.pulsenews.reader.data.NewsSources
 import com.pulsenews.reader.data.Story
 import com.pulsenews.reader.data.isRead
 import com.pulsenews.reader.data.readIdentityIds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.channels.Channel
+import java.util.Locale
 
 data class UiState(
     val initialized: Boolean = false,
@@ -74,7 +76,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // One conflated worker: filtering/sorting never runs on the main thread and bursts are
         // coalesced, even with hundreds of sources emitting health/feed updates.
         viewModelScope.launch(Dispatchers.Default) {
-            for (request in recomputeRequests) doRecompute()
+            for (request in recomputeRequests) {
+                try {
+                    doRecompute()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep the worker alive so one bad state cannot freeze the feed.
+                }
+            }
         }
         observe(repo.snapshot)
         observe(repo.live)
@@ -112,8 +122,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var recomputePosted = false
-
     /** Coalesce bursts of flow emissions (startup, refresh, settings changes) into one pass/frame. */
     fun recompute() {
         recomputeRequests.trySend(Unit)
@@ -122,27 +130,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun doRecompute() {
         val app = getApplication<Application>()
         val catNow = effectiveCategory()
+        val enabled = settings.enabledSources.value
         val enabledCats = NewsSources.CATEGORY_ORDER.filter { cat ->
-            NewsSources.ALL.any { it.category == cat && settings.enabledSources.value.contains(it.id) }
+            NewsSources.ALL.any { it.category == cat && enabled.contains(it.id) }
         }
         val readSet = settings.readIds.value
         val savedList = settings.saved.value
         val savedIds = savedList.mapTo(HashSet()) { it.id }
-        val mutes = settings.mutes.value
+        val mutedWords = settings.mutes.value.map { it.lowercase(Locale.ROOT) }
         val base = repo.snapshot.value.ifEmpty { repo.live.value }
+        val muffle = settings.muffleMuted.value
         val newsUnique = base.map { story ->
-            story.copy(muted = mutes.any { word -> story.title.lowercase().contains(word) })
-        }.filter { settings.muffleMuted.value || !it.muted }
+            if (mutedWords.isEmpty()) {
+                story
+            } else {
+                val title = story.title.lowercase(Locale.ROOT)
+                story.copy(muted = mutedWords.any { word -> title.contains(word) })
+            }
+        }.filter { muffle || !it.muted }
 
+        val sort = settings.sort.value
         // The snapshot order is the clustered hot order; "new" re-sorts by time.
-        val sorted = if (settings.sort.value == "new") {
+        val sorted = if (sort == "new") {
             newsUnique.sortedByDescending { it.time }
         } else newsUnique
 
+        val srcPrio = settings.srcPrio.value
         val pool = when (catNow) {
             "saved" -> savedList
             "unread" -> sorted.filter { !it.isRead(readSet) }
-            "priority" -> sorted.filter { settings.isPriority(it) }
+            "priority" -> sorted.filter { srcPrio.contains(it.srcId) || srcPrio.contains(it.src) }
             else -> sorted
         }
         val catFiltered = if (catNow == "all" || catNow == "saved" || catNow == "unread" || catNow == "priority") {
@@ -151,15 +168,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val srcFiltered = if (srcFilter.isEmpty()) catFiltered else catFiltered.filter {
             it.srcId == srcFilter || it.src == srcFilterName
         }
-        val q = query.trim().lowercase()
+        val q = query.trim().lowercase(Locale.ROOT)
         val searched = if (q.isEmpty()) srcFiltered else srcFiltered.filter {
-            it.title.lowercase().contains(q) || it.src.lowercase().contains(q) ||
-                it.summary.lowercase().contains(q)
+            it.title.lowercase(Locale.ROOT).contains(q) ||
+                it.src.lowercase(Locale.ROOT).contains(q) ||
+                it.summary.lowercase(Locale.ROOT).contains(q)
         }
-        val unreadFiltered = if (settings.unreadOnly.value && catNow != "saved" && catNow != "unread") {
+        val unreadOnly = settings.unreadOnly.value
+        val unreadFiltered = if (unreadOnly && catNow != "saved" && catNow != "unread") {
             searched.filter { !it.isRead(readSet) }
         } else searched
-        val key = "$catNow|$query|$srcFilter|${settings.sort.value}|${settings.unreadOnly.value}"
+        val key = "$catNow|$query|$srcFilter|$sort|$unreadOnly"
         if (key != displayKey) {
             displayKey = key
             displayLimit = DISPLAY_PAGE
@@ -182,12 +201,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         val initialized = repo.initialized.value
         val refreshing = repo.refreshing.value
-        val feedsFailed = settings.enabledSources.value.isNotEmpty() && base.isEmpty() &&
+        val feedsFailed = enabled.isNotEmpty() && base.isEmpty() &&
             initialized && !refreshing
         val emptyText = when {
             news.isNotEmpty() -> ""
             catNow == "saved" -> app.getString(R.string.saved_empty)
-            settings.enabledSources.value.isEmpty() -> app.getString(R.string.no_sources)
+            enabled.isEmpty() -> app.getString(R.string.no_sources)
             q.isNotEmpty() -> app.getString(R.string.no_match, query)
             feedsFailed -> app.getString(R.string.feeds_failed)
             !initialized || refreshing -> app.getString(R.string.loading)
@@ -195,7 +214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val emptyAction = when {
             news.isNotEmpty() -> null
-            settings.enabledSources.value.isEmpty() -> "sources"
+            enabled.isEmpty() -> "sources"
             feedsFailed -> "retry"
             q.isNotEmpty() -> "clear"
             else -> null
@@ -209,15 +228,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             hero = hero,
             grouped = grouped,
             layout = layout,
-            sort = settings.sort.value,
+            sort = sort,
             category = catNow,
             categories = enabledCats,
             query = query,
             searchOpen = searchOpen,
             srcFilter = srcFilter,
             srcFilterName = srcFilterName,
-            unreadOnly = settings.unreadOnly.value,
-            hasPriority = settings.srcPrio.value.isNotEmpty(),
+            unreadOnly = unreadOnly,
+            hasPriority = srcPrio.isNotEmpty(),
             readIds = readSet,
             savedIds = savedIds,
             savedCount = savedList.size,

@@ -1,13 +1,8 @@
 package com.pulsenews.reader.ui
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.pulsenews.reader.BuildConfig
@@ -15,6 +10,8 @@ import com.pulsenews.reader.PulseApp
 import com.pulsenews.reader.R
 import com.pulsenews.reader.databinding.ActivitySettingsBinding
 import com.pulsenews.reader.ui.widgets.Panels
+import com.pulsenews.reader.util.NotificationPermission
+import com.pulsenews.reader.util.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,7 +48,6 @@ class SettingsActivity : BaseActivity() {
                 ) { value ->
                     settings.setAppTheme(value)
                     PulseApp.applyNightMode(value)
-                    recreate()
                 }
             })
             content.addView(Panels.settingRow(this, getString(R.string.layout), layoutLabel(settings.layout.value)) {
@@ -143,12 +139,10 @@ class SettingsActivity : BaseActivity() {
             content.addView(Panels.title(this, getString(R.string.about)))
             content.addView(Panels.text(this, getString(R.string.about_text), 13f, muted = true))
             content.addView(Panels.text(this, getString(R.string.version, BuildConfig.VERSION_NAME), 12f, muted = true).apply {
-                setPadding(0, dpTop(), 0, 0)
+                setPadding(0, dp(10f), 0, 0)
             })
         }
     }
-
-    private fun dpTop(): Int = (10 * resources.displayMetrics.density).toInt()
 
     private fun themeLabel(value: String): String = when (value) {
         "light" -> getString(R.string.theme_light)
@@ -200,12 +194,7 @@ class SettingsActivity : BaseActivity() {
     }
 
     private fun ensureNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 72)
-        }
+        NotificationPermission.ensure(this)
     }
 
     override fun onRequestPermissionsResult(
@@ -214,8 +203,6 @@ class SettingsActivity : BaseActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 72 && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, R.string.notifications_disabled, Toast.LENGTH_LONG).show()
-        }
+        NotificationPermission.onRequestResult(this, requestCode, grantResults)
     }
 }

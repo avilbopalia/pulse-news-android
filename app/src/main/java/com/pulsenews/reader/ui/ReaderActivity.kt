@@ -38,6 +38,7 @@ import com.pulsenews.reader.util.colorAttr
 import com.pulsenews.reader.util.dp
 import com.pulsenews.reader.util.ellipsize
 import com.pulsenews.reader.util.hostOf
+import com.pulsenews.reader.util.isWebUrl
 import com.pulsenews.reader.util.readerTypeface
 import com.pulsenews.reader.util.roundedDrawable
 import com.pulsenews.reader.util.timeAgo
@@ -66,6 +67,7 @@ class ReaderActivity : BaseActivity() {
     private var readerBg = 0
     private var readerFg = 0
     private var readerMuted = 0
+    private val einkBroInstalled by lazy { checkEinkBro() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -283,7 +285,7 @@ class ReaderActivity : BaseActivity() {
         truncated = truncated || cached.blocks.size >= 48
         binding.readerStatus.visibility = View.GONE
         binding.readerSummary.visibility = View.GONE
-        val words = cached.plainText.split(Regex("\\s+")).count { it.isNotBlank() }
+        val words = cached.plainText.split(WHITESPACE_RE).count { it.isNotBlank() }
         binding.readerMins.text = if (words > 0) "${max(1, (words / 200.0).roundToInt())} ${getString(R.string.min_read)}" else ""
         binding.readerContinued.visibility = if (truncated) View.VISIBLE else View.GONE
         renderBlocks()
@@ -398,8 +400,7 @@ class ReaderActivity : BaseActivity() {
 
     private fun renderVideos(content: String) {
         binding.readerVideos.removeAllViews()
-        val urls = Regex("(https?://(?:www\\.)?(?:youtube\\.com|youtu\\.be|vimeo\\.com)[^\\s)\\]>\"]+)")
-            .findAll(content).map { it.value }.distinct().take(2).toList()
+        val urls = VIDEO_URL_RE.findAll(content).map { it.value }.distinct().take(2).toList()
         urls.forEach { url ->
             binding.readerVideos.addView(TextView(this).apply {
                 text = "▶ ${hostOf(url)} ↗"
@@ -490,9 +491,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun openLink(url: String) {
-        if (url.isBlank()) return
+        // Only open http(s) links from feed/article content; never arbitrary URI schemes.
+        if (!isWebUrl(url)) return
         try {
-            if (hasEinkBro() && url.startsWith("https://")) {
+            if (einkBroInstalled && url.startsWith("https://")) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("einkbro://" + url.substring(8))))
             } else {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -506,7 +508,7 @@ class ReaderActivity : BaseActivity() {
         }
     }
 
-    private fun hasEinkBro(): Boolean = try {
+    private fun checkEinkBro(): Boolean = try {
         packageManager.getPackageInfo("info.plateaukao.einkbro", 0)
         true
     } catch (_: Exception) {
@@ -578,6 +580,8 @@ class ReaderActivity : BaseActivity() {
 
     companion object {
         private const val EXTRA_STORY = "story"
+        private val WHITESPACE_RE = Regex("\\s+")
+        private val VIDEO_URL_RE = Regex("(https?://(?:www\\.)?(?:youtube\\.com|youtu\\.be|vimeo\\.com)[^\\s)\\]>\"]+)")
 
         // The reading queue lives in memory, never in the Intent: with paginated windows of
         // hundreds of stories (each carrying its cluster), serializing it into the Intent

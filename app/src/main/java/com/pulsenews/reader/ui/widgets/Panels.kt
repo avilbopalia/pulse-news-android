@@ -201,7 +201,9 @@ class ReadStatsView(context: Context) : View(context) {
     }
 
     fun setValues(newValues: List<Int>) {
-        values = newValues.takeLast(7).let { if (it.size == 7) it else List(7 - it.size) { 0 } + it }
+        val next = newValues.takeLast(7).let { if (it.size == 7) it else List(7 - it.size) { 0 } + it }
+        if (next == values) return
+        values = next
         invalidate()
     }
 

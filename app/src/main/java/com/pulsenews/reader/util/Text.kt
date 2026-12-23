@@ -15,15 +15,27 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.TemporalAccessor
 import java.time.temporal.TemporalQueries
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 private val WORD_RE = Regex("[\\p{L}\\p{N}]+")
+private val WHITESPACE_RE = Regex("\\s+")
+private val CLOCK_FORMATS = ConcurrentHashMap<Locale, DateTimeFormatter>()
+private fun clockFormat(): DateTimeFormatter =
+    CLOCK_FORMATS.computeIfAbsent(Locale.getDefault()) { DateTimeFormatter.ofPattern("HH:mm", it) }
+private val LOCAL_DATE_FORMATS = listOf(
+    "yyyy-MM-dd HH:mm:ss",
+    "yyyy-MM-dd'T'HH:mm:ss",
+    "yyyy-MM-dd",
+    "EEE, dd MMM yyyy HH:mm:ss zzz",
+    "dd MMM yyyy HH:mm:ss Z",
+).map { DateTimeFormatter.ofPattern(it, Locale.US) }
 
 /** Cluster key: the first six words of a headline, case/punctuation-insensitive. */
 fun titleKey(title: String): String =
     WORD_RE.findAll(title.lowercase(Locale.ROOT)).take(6).joinToString(" ") { it.value }
 
 fun cleanInlineText(text: String): String =
-    text.replace(Regex("\\s+"), " ").trim()
+    text.replace(WHITESPACE_RE, " ").trim()
 
 private val ZONE_FIXES = listOf(
     "+05:30" to "+0530", "+00:00" to "+0000",
@@ -39,7 +51,7 @@ fun parseTime(raw: String?): Long {
     var text = raw?.trim().orEmpty()
     if (text.isEmpty()) return 0L
     ZONE_FIXES.forEach { (a, b) -> text = text.replace(a, b) }
-    text = text.replace(Regex("\\s+"), " ")
+    text = text.replace(WHITESPACE_RE, " ")
 
     try {
         return ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME)
@@ -59,16 +71,8 @@ fun parseTime(raw: String?): Long {
         }
     } catch (_: Exception) {
     }
-    val localFormats = listOf(
-        "yyyy-MM-dd HH:mm:ss",
-        "yyyy-MM-dd'T'HH:mm:ss",
-        "yyyy-MM-dd",
-        "EEE, dd MMM yyyy HH:mm:ss zzz",
-        "dd MMM yyyy HH:mm:ss Z",
-    )
-    for (pattern in localFormats) {
+    for (fmt in LOCAL_DATE_FORMATS) {
         try {
-            val fmt = DateTimeFormatter.ofPattern(pattern, Locale.US)
             val parsed = fmt.parseBest(
                 text,
                 { q: TemporalAccessor -> ZonedDateTime.from(q) },
@@ -105,8 +109,7 @@ fun timeAgo(context: Context, time: Long, now: Long = System.currentTimeMillis()
 
 fun formatClock(time: Long): String {
     if (time <= 0L) return "--:--"
-    return DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-        .format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+    return clockFormat().format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 }
 
 fun todayKey(now: Long = System.currentTimeMillis()): String =
@@ -130,6 +133,16 @@ fun isValidFeedUrl(url: String): Boolean {
     } catch (_: Exception) {
         false
     }
+}
+
+/** True only for absolute http(s) URLs with a host; used before opening external links. */
+fun isWebUrl(url: String): Boolean = try {
+    val uri = URI(url)
+    val scheme = uri.scheme
+    (scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)) &&
+        !uri.host.isNullOrBlank()
+} catch (_: Exception) {
+    false
 }
 
 fun ellipsize(text: String, max: Int): String =

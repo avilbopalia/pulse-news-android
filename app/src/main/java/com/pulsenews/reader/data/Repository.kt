@@ -24,7 +24,7 @@ class Repository(
 ) {
     private val lock = Any()
     private var cache: Map<String, CachedFeed> = emptyMap()
-    private var loaded = false
+    @Volatile private var loaded = false
 
     @Volatile private var running = false
     @Volatile private var queued = false
@@ -113,14 +113,14 @@ class Repository(
                 return
             }
             running = true
+            queued = false
+            queuedManual = false
+            queuedForceAll = false
         }
         var nextManual = manual
         var nextForceAll = forceAll
         try {
             while (true) {
-                queued = false
-                queuedManual = false
-                queuedForceAll = false
                 refreshing.value = true
                 try {
                     ensureLoaded()
@@ -128,13 +128,28 @@ class Repository(
                 } finally {
                     refreshing.value = false
                 }
-                if (!queued) break
-                nextManual = queuedManual
-                nextForceAll = queuedForceAll
+                // Re-check queued under the lock so a concurrent refresh() cannot be lost
+                // between the check and clearing running.
+                val next: Pair<Boolean, Boolean>? = synchronized(lock) {
+                    if (!queued) {
+                        running = false
+                        null
+                    } else {
+                        val pending = queuedManual to queuedForceAll
+                        queued = false
+                        queuedManual = false
+                        queuedForceAll = false
+                        pending
+                    }
+                }
+                if (next == null) return
+                nextManual = next.first
+                nextForceAll = next.second
             }
-        } finally {
-            running = false
+        } catch (t: Throwable) {
+            synchronized(lock) { running = false }
             refreshing.value = false
+            throw t
         }
     }
 
@@ -156,6 +171,7 @@ class Repository(
             custom.mapIndexed { index, url -> FeedParser.customSource(index, url) }
         if (allSources.isEmpty()) {
             recompute(applySnapshot = true)
+            settled.value = true
             return
         }
         val now = System.currentTimeMillis()
@@ -285,11 +301,13 @@ class Repository(
     }
 
     private fun recompute(applySnapshot: Boolean) {
+        val enabled = settings.enabledSources.value
+        val custom = settings.customFeeds.value
         val stories = mutableListOf<Story>()
-        settings.enabledSources.value.forEach { id ->
+        enabled.forEach { id ->
             synchronized(lock) { cache[id] }?.stories?.let(stories::addAll)
         }
-        settings.customFeeds.value.indices.forEach { index ->
+        custom.indices.forEach { index ->
             synchronized(lock) { cache["custom$index"] }?.stories?.let(stories::addAll)
         }
         val clustered = Clustering.cluster(stories) { settings.isPriority(it) }
@@ -308,8 +326,9 @@ class Repository(
         if (watches.isEmpty()) return
         val alerted = settings.watchAlerted.value.toSet()
         val hits = live.value.filter { story ->
-            !alerted.contains(story.id) &&
-                watches.any { word -> story.title.lowercase().contains(word) }
+            if (alerted.contains(story.id)) return@filter false
+            val title = story.title.lowercase(java.util.Locale.ROOT)
+            watches.any { word -> title.contains(word) }
         }.take(3)
         if (hits.isEmpty()) return
         settings.markWatchAlerted(hits.map { it.id })

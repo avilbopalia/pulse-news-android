@@ -6,6 +6,7 @@ import com.pulsenews.reader.util.todayKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /** User choices and triage state. Small choices use prefs; read history and bodies use SQLite. */
@@ -104,6 +105,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     // ---------- Read state ----------
 
     /** Merges SQLite history with the legacy prefs history once, before the first feed render. */
+    @Synchronized
     fun hydrateReadIds(stored: Set<String>) {
         val current = readIds.value
         readIds.value = capReadHistory(stored + current)
@@ -124,6 +126,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
 
     fun isRead(id: String): Boolean = readIds.value.contains(id)
 
+    @Synchronized
     fun markRead(id: String) {
         if (id.isBlank() || readIds.value.contains(id)) return
         readIds.value = capReadHistory(readIds.value + id)
@@ -132,6 +135,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
 
     fun markUnread(id: String) = markUnread(listOf(id))
 
+    @Synchronized
     fun markUnread(ids: Collection<String>) {
         val next = readIds.value - ids
         if (next == readIds.value) return
@@ -150,6 +154,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         }
     }
 
+    @Synchronized
     fun markAllRead(ids: Collection<String>) {
         val newIds = ids.filter { it.isNotBlank() && !readIds.value.contains(it) }
         if (newIds.isEmpty()) return
@@ -157,6 +162,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         putReadIdsAsync(newIds)
     }
 
+    @Synchronized
     fun clearRead() {
         readIds.value = emptySet()
         persistence.execute {
@@ -166,6 +172,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     }
 
     /** Called when an article body has actually been read/loaded. */
+    @Synchronized
     fun recordArticleRead(id: String) {
         if (readIds.value.contains(id)) return
         markRead(id)
@@ -192,6 +199,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     fun isSaved(id: String): Boolean = saved.value.any { it.id == id }
 
     /** @return true when the story is now saved. */
+    @Synchronized
     fun toggleSaved(story: Story): Boolean {
         val nowSaved: Boolean
         val next: List<Story>
@@ -207,6 +215,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         return nowSaved
     }
 
+    @Synchronized
     fun restoreSaved(stories: List<Story>) {
         saved.value = stories
         putStringAsync("saved") { StoryJson.listToJson(stories) }
@@ -214,12 +223,14 @@ class SettingsStore(context: Context, private val db: PulseDb) {
 
     // ---------- Sources / filters ----------
 
+    @Synchronized
     fun setSourceEnabled(id: String, enabled: Boolean) {
         val next = if (enabled) enabledSources.value + id else enabledSources.value - id
         enabledSources.value = next.filter { NewsSources.BY_ID.containsKey(it) }.toSet()
         prefs.edit().putStringSet("enabled_sources", enabledSources.value).apply()
     }
 
+    @Synchronized
     fun togglePriority(id: String) {
         val next = if (srcPrio.value.contains(id)) srcPrio.value - id else listOf(id) + srcPrio.value
         srcPrio.value = next
@@ -229,40 +240,46 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     fun isPriority(story: Story): Boolean =
         srcPrio.value.contains(story.srcId) || srcPrio.value.contains(story.src)
 
+    @Synchronized
     fun addMute(word: String) {
-        val w = word.trim().lowercase()
+        val w = word.trim().lowercase(Locale.ROOT)
         if (w.isEmpty() || mutes.value.contains(w)) return
         val next = mutes.value + w
         mutes.value = next
         putStringList("mutes", next, 200)
     }
 
+    @Synchronized
     fun removeMute(word: String) {
         val next = mutes.value.filter { it != word }
         mutes.value = next
         putStringList("mutes", next, 200)
     }
 
+    @Synchronized
     fun addWatch(word: String) {
-        val w = word.trim().lowercase()
+        val w = word.trim().lowercase(Locale.ROOT)
         if (w.isEmpty() || watches.value.contains(w)) return
         val next = watches.value + w
         watches.value = next
         putStringList("watches", next, 100)
     }
 
+    @Synchronized
     fun removeWatch(word: String) {
         val next = watches.value.filter { it != word }
         watches.value = next
         putStringList("watches", next, 100)
     }
 
+    @Synchronized
     fun markWatchAlerted(ids: List<String>) {
         val next = (watchAlerted.value + ids).distinct().takeLast(200)
         watchAlerted.value = next
         putStringList("watch_alerted", next, 200)
     }
 
+    @Synchronized
     fun addCustomFeed(url: String) {
         if (customFeeds.value.size >= 3 || customFeeds.value.contains(url)) return
         val next = customFeeds.value + url
@@ -270,6 +287,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         putStringList("custom_feeds", next, 3)
     }
 
+    @Synchronized
     fun removeCustomFeed(url: String) {
         val next = customFeeds.value.filter { it != url }
         customFeeds.value = next
@@ -292,6 +310,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     fun setAutoReadOnScroll(value: Boolean) =
         updateBool("auto_read_scroll", value) { autoReadOnScroll.value = it }
 
+    @Synchronized
     fun incArtFetches() {
         val next = artFetches.value + 1
         artFetches.value = next

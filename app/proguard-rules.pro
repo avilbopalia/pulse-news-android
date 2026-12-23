@@ -1,3 +1,3 @@
-# Keep reflection-used classes if R8 is ever enabled.
--keep class com.pulsenews.reader.data.** { *; }
+# The app parses JSON manually (no reflection) and uses direct Kotlin calls for all
+# model classes, so no broad application keep rules are needed.
 -dontwarn org.jsoup.**

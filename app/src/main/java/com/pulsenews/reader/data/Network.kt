@@ -2,10 +2,8 @@ package com.pulsenews.reader.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 class Network {
@@ -45,21 +43,16 @@ class Network {
         execute(builder.build())
     }
 
-    suspend fun postJson(url: String, json: String, headers: Map<String, String>): HttpResult =
-        withContext(Dispatchers.IO) {
-            val builder = Request.Builder().url(url)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "application/json")
-                .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            headers.forEach { (k, v) -> builder.header(k, v) }
-            execute(builder.build())
-        }
-
     private fun execute(request: Request): HttpResult {
         client.newCall(request).execute().use { response ->
             val body = response.body
             val text = if (body == null) "" else {
-                if (body.contentLength() > 8 * 1024 * 1024) {
+                if (body.contentLength() > MAX_BODY_BYTES) {
+                    throw IllegalArgumentException("response too large")
+                }
+                // contentLength() is -1 for chunked responses, so also bound the actual read:
+                // request(MAX+1) buffers at most MAX+1 bytes and returns false once EOF is reached.
+                if (body.source().request(MAX_BODY_BYTES + 1L)) {
                     throw IllegalArgumentException("response too large")
                 }
                 body.string()
@@ -75,6 +68,8 @@ class Network {
     }
 
     companion object {
+        private const val MAX_BODY_BYTES = 8L * 1024 * 1024
+
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; PulseNews/1.0) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"

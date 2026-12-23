@@ -1,10 +1,12 @@
 package com.pulsenews.reader.ui
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -80,6 +82,42 @@ class FeedAdapter(private val listener: FeedListener) :
         else -> 16f
     }
 
+    /** Resolve theme/category colors once per adapter instead of on every bind. */
+    private class ThemeColors(context: Context) {
+        val onSurface = context.colorAttr(MaterialR.attr.colorOnSurface)
+        val muted = context.colorAttr(MaterialR.attr.colorOnSurfaceVariant)
+        val accent = context.colorAttr(MaterialR.attr.colorPrimary)
+        private val categories = HashMap<String, Int>()
+
+        fun category(context: Context, cat: String): Int =
+            categories.getOrPut(cat) { categoryColor(context, cat) }
+    }
+
+    private var themeColors: ThemeColors? = null
+
+    private fun colors(context: Context): ThemeColors =
+        themeColors ?: ThemeColors(context).also { themeColors = it }
+
+    private fun bindThumb(image: ImageView, url: String) {
+        if (image.tag == url) return
+        image.tag = url
+        if (url.isNotBlank()) {
+            image.visibility = View.VISIBLE
+            Glide.with(image).load(upgradeHttps(url)).centerCrop().into(image)
+        } else {
+            image.visibility = View.GONE
+            Glide.with(image).clear(image)
+            image.setImageDrawable(null)
+        }
+    }
+
+    private fun bindPlaceholder(view: View, tint: Int, radiusPx: Float) {
+        val key = "$tint|$radiusPx"
+        if (view.tag == key) return
+        view.tag = key
+        view.background = placeholderDrawable(tint, radiusPx)
+    }
+
     inner class NewBarVH(private val binding: ItemNewStoriesBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind() {
@@ -92,7 +130,7 @@ class FeedAdapter(private val listener: FeedListener) :
         fun bind(row: FeedRow.SortRow) {
             val context = binding.root.context
             val hot = row.sort == "hot"
-            val muted = context.colorAttr(MaterialR.attr.colorOnSurfaceVariant)
+            val muted = colors(context).muted
             binding.sortIcon.setImageResource(if (hot) R.drawable.ic_fire else R.drawable.ic_clock)
             binding.sortIcon.tint(muted)
             binding.sortLabel.text =
@@ -106,7 +144,7 @@ class FeedAdapter(private val listener: FeedListener) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(row: FeedRow.SectionRow) {
             val context = binding.root.context
-            val tint = categoryColor(context, row.cat)
+            val tint = colors(context).category(context, row.cat)
             binding.sectionDot.background = circleDrawable(tint)
             binding.sectionTitle.text = categoryLabel(context, row.cat).uppercase()
             binding.sectionTitle.setTextColor(tint)
@@ -118,22 +156,35 @@ class FeedAdapter(private val listener: FeedListener) :
         var bound: Story? = null
             private set
 
+        init {
+            binding.root.setOnClickListener { bound?.let { listener.onOpen(it) } }
+            binding.root.setOnLongClickListener {
+                bound?.let { listener.onLongPress(it, binding.root) }
+                true
+            }
+            binding.metaCluster.setOnClickListener { bound?.let { listener.onCoverage(it) } }
+        }
+
         fun bind(row: FeedRow.StoryRow) {
             val story = row.story
             bound = story
             val context = binding.root.context
-            val onSurface = context.colorAttr(MaterialR.attr.colorOnSurface)
-            val mutedColor = context.colorAttr(MaterialR.attr.colorOnSurfaceVariant)
-            val accent = context.colorAttr(MaterialR.attr.colorPrimary)
-            val tint = if (story.muted) mutedColor else categoryColor(context, story.cat)
+            val theme = colors(context)
+            val onSurface = theme.onSurface
+            val mutedColor = theme.muted
+            val tint = if (story.muted) mutedColor else theme.category(context, story.cat)
             val compact = row.compact
 
             binding.root.visibility = View.VISIBLE
             binding.root.alpha = if (story.muted) 0.5f else 1f
-            binding.colorBar.background = roundedDrawable(tint, context.dp(1.5f).toFloat())
-            binding.colorBar.alpha = if (row.read || story.muted) 0.35f else 1f
-            binding.colorBar.layoutParams = binding.colorBar.layoutParams.apply {
-                height = context.dp(if (compact) 26f else 34f)
+            val barKey = "$tint|${row.read || story.muted}|$compact"
+            if (binding.colorBar.tag != barKey) {
+                binding.colorBar.tag = barKey
+                binding.colorBar.background = roundedDrawable(tint, context.dp(1.5f).toFloat())
+                binding.colorBar.alpha = if (row.read || story.muted) 0.35f else 1f
+                binding.colorBar.layoutParams = binding.colorBar.layoutParams.apply {
+                    height = context.dp(if (compact) 26f else 34f)
+                }
             }
 
             binding.storyTitle.text = story.title
@@ -164,68 +215,60 @@ class FeedAdapter(private val listener: FeedListener) :
             binding.metaRss.text = "· " + context.getString(R.string.rss)
             binding.metaCluster.visibility =
                 if (story.clusterCount > 1 && !story.muted) View.VISIBLE else View.GONE
-            if (story.clusterCount > 1) {
-                binding.metaCluster.text = "+${story.clusterCount - 1}"
-                binding.metaCluster.setOnClickListener { listener.onCoverage(story) }
-            }
+            if (story.clusterCount > 1) binding.metaCluster.text = "+${story.clusterCount - 1}"
             binding.metaSaved.visibility = if (row.saved && !story.muted) View.VISIBLE else View.GONE
 
             binding.thumbContainer.visibility = if (compact || story.muted) View.GONE else View.VISIBLE
             if (!compact && !story.muted) {
                 binding.thumbPlaceholder.text = story.src.take(2).uppercase()
                 binding.thumbPlaceholder.setTextColor(tint)
-                binding.thumbPlaceholder.background = placeholderDrawable(tint, context.dp(8f).toFloat())
-                if (story.thumb.isNotBlank()) {
-                    binding.storyThumb.visibility = View.VISIBLE
-                    Glide.with(binding.storyThumb)
-                        .load(upgradeHttps(story.thumb))
-                        .centerCrop()
-                        .into(binding.storyThumb)
-                } else {
-                    binding.storyThumb.visibility = View.GONE
-                    Glide.with(binding.storyThumb).clear(binding.storyThumb)
-                    binding.storyThumb.setImageDrawable(null)
-                }
-            }
-
-            binding.root.setOnClickListener { listener.onOpen(story) }
-            binding.root.setOnLongClickListener {
-                listener.onLongPress(story, binding.root)
-                true
+                bindPlaceholder(binding.thumbPlaceholder, tint, context.dp(8f).toFloat())
+                bindThumb(binding.storyThumb, story.thumb)
             }
         }
     }
 
     inner class HeroVH(private val binding: ItemHeroBinding) : RecyclerView.ViewHolder(binding.root) {
+        private var bound: Story? = null
+
+        init {
+            binding.heroCluster.setOnClickListener { bound?.let { listener.onCoverage(it) } }
+            binding.heroSave.setOnClickListener { bound?.let { listener.onToggleSave(it) } }
+            binding.heroShare.setOnClickListener { bound?.let { listener.onShare(it) } }
+            binding.root.setOnClickListener { bound?.let { listener.onOpen(it) } }
+            binding.root.setOnLongClickListener {
+                bound?.let { listener.onLongPress(it, binding.root) }
+                true
+            }
+        }
+
         fun bind(row: FeedRow.HeroRow) {
             val story = row.story
+            bound = story
             val context = binding.root.context
-            val onSurface = context.colorAttr(MaterialR.attr.colorOnSurface)
-            val muted = context.colorAttr(MaterialR.attr.colorOnSurfaceVariant)
-            val accent = context.colorAttr(MaterialR.attr.colorPrimary)
-            val tint = categoryColor(context, story.cat)
+            val theme = colors(context)
+            val onSurface = theme.onSurface
+            val muted = theme.muted
+            val accent = theme.accent
+            val tint = theme.category(context, story.cat)
 
             binding.heroPlaceholder.text = "${story.src.uppercase()}\n${categoryLabel(context, story.cat).uppercase()}"
             binding.heroPlaceholder.setTextColor(tint)
-            binding.heroPlaceholder.background = placeholderDrawable(tint, context.dp(12f).toFloat())
-            binding.heroImageContainer.layoutParams = binding.heroImageContainer.layoutParams.apply {
-                height = context.dp(if (story.thumb.isBlank()) 96f else 200f)
+            bindPlaceholder(binding.heroPlaceholder, tint, context.dp(12f).toFloat())
+            val heightKey = if (story.thumb.isBlank()) "96" else "200"
+            if (binding.heroImageContainer.tag != heightKey) {
+                binding.heroImageContainer.tag = heightKey
+                binding.heroImageContainer.layoutParams = binding.heroImageContainer.layoutParams.apply {
+                    height = context.dp(if (story.thumb.isBlank()) 96f else 200f)
+                }
             }
-            if (story.thumb.isNotBlank()) {
-                binding.heroImage.visibility = View.VISIBLE
-                Glide.with(binding.heroImage).load(upgradeHttps(story.thumb)).centerCrop().into(binding.heroImage)
-            } else {
-                binding.heroImage.visibility = View.GONE
-                Glide.with(binding.heroImage).clear(binding.heroImage)
-                binding.heroImage.setImageDrawable(null)
-            }
+            bindThumb(binding.heroImage, story.thumb)
 
             binding.heroCat.text = categoryLabel(context, story.cat)
             binding.heroCat.setTextColor(tint)
             binding.heroCluster.visibility = if (story.clusterCount > 1) View.VISIBLE else View.GONE
             if (story.clusterCount > 1) {
                 binding.heroCluster.text = "+${story.clusterCount - 1} ${context.getString(R.string.coverage)}"
-                binding.heroCluster.setOnClickListener { listener.onCoverage(story) }
             }
             binding.heroTitle.text = story.title
             binding.heroTitle.textSize = rowSize(row.fontSize) + 4f
@@ -242,43 +285,45 @@ class FeedAdapter(private val listener: FeedListener) :
             binding.heroSave.tint(if (row.saved) accent else muted)
             binding.heroSave.contentDescription =
                 context.getString(if (row.saved) R.string.cd_bookmarked else R.string.cd_bookmark)
-            binding.heroSave.setOnClickListener { listener.onToggleSave(story) }
-            binding.heroShare.setOnClickListener { listener.onShare(story) }
-            binding.root.setOnClickListener { listener.onOpen(story) }
-            binding.root.setOnLongClickListener {
-                listener.onToggleSave(story)
-                true
-            }
         }
     }
 
     inner class CardVH(private val binding: ItemCardBinding) : RecyclerView.ViewHolder(binding.root) {
+        private var bound: Story? = null
+
+        init {
+            binding.cardCluster.setOnClickListener { bound?.let { listener.onCoverage(it) } }
+            binding.root.setOnClickListener { bound?.let { listener.onOpen(it) } }
+            binding.root.setOnLongClickListener {
+                bound?.let { listener.onLongPress(it, binding.root) }
+                true
+            }
+        }
+
         fun bind(row: FeedRow.CardRow) {
             val story = row.story
+            bound = story
             val context = binding.root.context
-            val onSurface = context.colorAttr(MaterialR.attr.colorOnSurface)
-            val muted = context.colorAttr(MaterialR.attr.colorOnSurfaceVariant)
-            val tint = categoryColor(context, story.cat)
+            val theme = colors(context)
+            val onSurface = theme.onSurface
+            val muted = theme.muted
+            val tint = theme.category(context, story.cat)
 
             binding.cardPlaceholder.text = story.src.uppercase()
             binding.cardPlaceholder.setTextColor(tint)
-            binding.cardPlaceholder.background = placeholderDrawable(tint, context.dp(8f).toFloat())
-            binding.cardImageContainer.layoutParams = binding.cardImageContainer.layoutParams.apply {
-                height = context.dp(if (story.thumb.isBlank()) 52f else 92f)
+            bindPlaceholder(binding.cardPlaceholder, tint, context.dp(8f).toFloat())
+            val heightKey = if (story.thumb.isBlank()) "52" else "92"
+            if (binding.cardImageContainer.tag != heightKey) {
+                binding.cardImageContainer.tag = heightKey
+                binding.cardImageContainer.layoutParams = binding.cardImageContainer.layoutParams.apply {
+                    height = context.dp(if (story.thumb.isBlank()) 52f else 92f)
+                }
             }
-            if (story.thumb.isNotBlank()) {
-                binding.cardImage.visibility = View.VISIBLE
-                Glide.with(binding.cardImage).load(upgradeHttps(story.thumb)).centerCrop().into(binding.cardImage)
-            } else {
-                binding.cardImage.visibility = View.GONE
-                Glide.with(binding.cardImage).clear(binding.cardImage)
-                binding.cardImage.setImageDrawable(null)
-            }
+            bindThumb(binding.cardImage, story.thumb)
             binding.cardCat.text = categoryLabel(context, story.cat)
             binding.cardCat.setTextColor(tint)
             binding.cardCluster.visibility = if (story.clusterCount > 1) View.VISIBLE else View.GONE
             binding.cardCluster.text = "+${story.clusterCount - 1}"
-            binding.cardCluster.setOnClickListener { listener.onCoverage(story) }
             binding.cardTitle.text = story.title
             binding.cardTitle.textSize = rowSize(row.fontSize) - 1f
             binding.cardTitle.setTextColor(if (row.read) muted else onSurface)
@@ -286,12 +331,6 @@ class FeedAdapter(private val listener: FeedListener) :
             binding.cardSrc.text = story.src
             binding.cardSaved.visibility = if (row.saved) View.VISIBLE else View.GONE
             binding.cardTime.text = timeAgo(context, story.time)
-
-            binding.root.setOnClickListener { listener.onOpen(story) }
-            binding.root.setOnLongClickListener {
-                listener.onLongPress(story, binding.root)
-                true
-            }
         }
     }
 

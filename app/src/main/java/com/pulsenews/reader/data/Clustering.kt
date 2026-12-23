@@ -21,7 +21,10 @@ object Clustering {
         if (valid.isEmpty()) return emptyList()
         val maxFeedTime = valid.maxOf { it.time }
         val day = valid.filter { maxFeedTime - it.time <= WINDOW_48H }
-        val ranked = day.sortedByDescending { heat(it, maxFeedTime, isPriority(it)) }
+        val ranked = day
+            .map { story -> story to heat(story, maxFeedTime, isPriority(story)) }
+            .sortedByDescending { it.second }
+            .map { it.first }
 
         val groups = LinkedHashMap<String, MutableList<Story>>()
         ranked.forEach { story ->

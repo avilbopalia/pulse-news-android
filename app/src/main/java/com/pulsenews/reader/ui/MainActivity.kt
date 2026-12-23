@@ -48,6 +48,35 @@ class MainActivity : BaseActivity(), FeedListener {
     private val autoReadIds = LinkedHashSet<String>()
     private val autoReadTracker = AutoReadTracker()
     private var refreshAnimator: ObjectAnimator? = null
+    private val accentColor by lazy { colorAttr(MaterialR.attr.colorPrimary) }
+    private val mutedColor by lazy { colorAttr(MaterialR.attr.colorOnSurfaceVariant) }
+    private val accentTint by lazy { ColorStateList.valueOf(accentColor) }
+    private val mutedTint by lazy { ColorStateList.valueOf(mutedColor) }
+    private val chipStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+    private val chipBackgroundTint by lazy {
+        ColorStateList(
+            chipStates,
+            intArrayOf(
+                colorAttr(MaterialR.attr.colorPrimaryContainer),
+                colorAttr(MaterialR.attr.colorSurface),
+            ),
+        )
+    }
+    private val chipTextTint by lazy {
+        ColorStateList(
+            chipStates,
+            intArrayOf(
+                colorAttr(MaterialR.attr.colorOnPrimaryContainer),
+                colorAttr(MaterialR.attr.colorOnSurfaceVariant),
+            ),
+        )
+    }
+    private val chipStrokeTint by lazy {
+        ColorStateList(
+            chipStates,
+            intArrayOf(Color.TRANSPARENT, colorAttr(MaterialR.attr.colorOutlineVariant)),
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,11 +184,7 @@ class MainActivity : BaseActivity(), FeedListener {
         binding.btnSaved.setImageResource(
             if (state.category == "saved") R.drawable.ic_bookmark else R.drawable.ic_bookmark_off
         )
-        val accent = colorAttr(MaterialR.attr.colorPrimary)
-        val muted = colorAttr(MaterialR.attr.colorOnSurfaceVariant)
-        binding.btnSaved.imageTintList = ColorStateList.valueOf(
-            if (state.category == "saved") accent else muted
-        )
+        binding.btnSaved.imageTintList = if (state.category == "saved") accentTint else mutedTint
         binding.savedBadge.visibility = if (state.savedCount > 0) View.VISIBLE else View.GONE
         binding.savedBadge.text = if (state.savedCount > 99) "99+" else state.savedCount.toString()
 
@@ -305,27 +330,9 @@ class MainActivity : BaseActivity(), FeedListener {
     }
 
     private fun styleChip(chip: Chip) {
-        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        chip.chipBackgroundColor = ColorStateList(
-            states,
-            intArrayOf(
-                colorAttr(MaterialR.attr.colorPrimaryContainer),
-                colorAttr(MaterialR.attr.colorSurface),
-            ),
-        )
-        chip.setTextColor(
-            ColorStateList(
-                states,
-                intArrayOf(
-                    colorAttr(MaterialR.attr.colorOnPrimaryContainer),
-                    colorAttr(MaterialR.attr.colorOnSurfaceVariant),
-                ),
-            )
-        )
-        chip.chipStrokeColor = ColorStateList(
-            states,
-            intArrayOf(Color.TRANSPARENT, colorAttr(MaterialR.attr.colorOutlineVariant)),
-        )
+        chip.chipBackgroundColor = chipBackgroundTint
+        chip.setTextColor(chipTextTint)
+        chip.chipStrokeColor = chipStrokeTint
         chip.chipStrokeWidth = dp(1f).toFloat()
         chip.isCheckedIconVisible = false
         chip.layoutParams = LinearLayout.LayoutParams(

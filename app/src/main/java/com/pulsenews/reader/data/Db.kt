@@ -116,14 +116,15 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
     // ---------- Read history ----------
 
     fun loadReadIds(): Set<String> {
-        val out = LinkedHashSet<String>()
+        val newestFirst = ArrayList<String>()
         readableDatabase.query(
             "read_stories", arrayOf("id"), null, null, null, null,
             "read_at DESC, id DESC", MAX_READ_STORIES.toString(),
         ).use { c ->
-            while (c.moveToNext()) out.add(c.getString(0))
+            while (c.moveToNext()) newestFirst.add(c.getString(0))
         }
-        return out
+        // Keep insertion order oldest -> newest so capReadHistory() drops the oldest IDs.
+        return LinkedHashSet(newestFirst.asReversed())
     }
 
     fun saveReadIds(ids: Collection<String>) {

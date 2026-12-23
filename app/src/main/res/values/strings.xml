@@ -115,6 +115,7 @@
     <string name="today_reads">%1$d read today</string>
     <string name="updated_time">%1$s %2$s</string>
     <string name="notifications_disabled">Notifications are off. Enable them to get watchlist alerts.</string>
+    <string name="allow">allow</string>
 
     <!-- Settings -->
     <string name="settings">settings</string>
