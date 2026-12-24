@@ -65,7 +65,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
-                android:textColor="@color/meta_points"
+                android:textColor="?attr/pulseMetaPoints"
                 android:textSize="12sp"
                 android:maxLines="1" />
 

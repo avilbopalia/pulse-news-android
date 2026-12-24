@@ -1,5 +1,6 @@
 package com.pulsenews.reader.data
 
+import com.pulsenews.reader.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -70,8 +71,7 @@ class Network {
     companion object {
         private const val MAX_BODY_BYTES = 8L * 1024 * 1024
 
-        const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; PulseNews/1.0) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        // Clean reader UA: browser-like strings trigger 403/Cloudflare challenges on Guardian and ThePrint.
+        val USER_AGENT = "PulseNews/${BuildConfig.VERSION_NAME} (Android; RSS reader)"
     }
 }

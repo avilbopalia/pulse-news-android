@@ -25,6 +25,32 @@
     <color name="brand_error_container">#FFDAD6</color>
     <color name="brand_on_error_container">#410002</color>
 
+    <!-- Flexoki light theme (warm off-white paper) -->
+    <color name="flexoki_primary">#205EA6</color>
+    <color name="flexoki_on_primary">#FFFCF0</color>
+    <color name="flexoki_primary_container">#DAD8CE</color>
+    <color name="flexoki_on_primary_container">#205EA6</color>
+    <color name="flexoki_secondary">#575653</color>
+    <color name="flexoki_on_secondary">#FFFCF0</color>
+    <color name="flexoki_secondary_container">#E6E4D9</color>
+    <color name="flexoki_on_secondary_container">#100F0F</color>
+    <color name="flexoki_background">#FFFCF0</color>
+    <color name="flexoki_on_background">#100F0F</color>
+    <color name="flexoki_surface">#FFFCF0</color>
+    <color name="flexoki_on_surface">#100F0F</color>
+    <color name="flexoki_surface_variant">#E6E4D9</color>
+    <color name="flexoki_on_surface_variant">#575653</color>
+    <color name="flexoki_surface_container">#F2EFE4</color>
+    <color name="flexoki_surface_container_high">#E6E4D9</color>
+    <color name="flexoki_surface_container_highest">#DAD8CE</color>
+    <color name="flexoki_outline">#878580</color>
+    <color name="flexoki_outline_variant">#CECDC3</color>
+    <color name="flexoki_error">#D14D41</color>
+    <color name="flexoki_on_error">#FFFCF0</color>
+    <color name="flexoki_error_container">#F5D9D4</color>
+    <color name="flexoki_on_error_container">#5A1A15</color>
+    <color name="flexoki_green">#879A39</color>
+
     <!-- Category accents -->
     <color name="cat_world">#1565C0</color>
     <color name="cat_india">#C2410C</color>

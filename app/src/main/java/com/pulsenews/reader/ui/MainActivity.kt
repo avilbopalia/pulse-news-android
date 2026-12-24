@@ -5,14 +5,18 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.TransactionTooLargeException
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
@@ -25,6 +29,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.R as MaterialR
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -45,6 +50,10 @@ class MainActivity : BaseActivity(), FeedListener {
     private var layoutMode = ""
     private var chipsSignature = ""
     private var wasSearchOpen = false
+    private var pendingApply = false
+    private var manualRefreshPending = false
+    private var manualRefreshBaseline = 0L
+    private var scrollAfterCommit = false
     private val autoReadIds = LinkedHashSet<String>()
     private val autoReadTracker = AutoReadTracker()
     private var refreshAnimator: ObjectAnimator? = null
@@ -98,7 +107,7 @@ class MainActivity : BaseActivity(), FeedListener {
         binding.swipeRefresh.setOnRefreshListener {
             // No native spinner anywhere: the rotating top-bar icon is the only indicator.
             binding.swipeRefresh.isRefreshing = false
-            vm.refreshManual()
+            refreshFromUi()
         }
         attachSwipeActions()
         attachAutoReadOnScroll()
@@ -138,7 +147,7 @@ class MainActivity : BaseActivity(), FeedListener {
         binding.btnCloseSearch.setOnClickListener { vm.closeSearch() }
         binding.btnClearQuery.setOnClickListener { vm.setQuery("") }
         binding.btnSort.setOnClickListener { vm.toggleSort() }
-        binding.btnRefresh.setOnClickListener { vm.refreshManual() }
+        binding.btnRefresh.setOnClickListener { refreshFromUi() }
         binding.btnSaved.setOnClickListener { vm.toggleSavedTab() }
         binding.btnSources.setOnClickListener {
             startActivity(Intent(this, SourcesActivity::class.java))
@@ -229,12 +238,49 @@ class MainActivity : BaseActivity(), FeedListener {
                 binding.storyCount.isEnabled = true
                 binding.storyCount.isFocusable = true
                 binding.storyCount.isClickable = true
-                binding.storyCount.setOnClickListener { vm.refreshManual() }
+                binding.storyCount.setOnClickListener { refreshFromUi() }
             }
         }
         setRefreshIconRotating(state.refreshing)
-        if (state.pendingNew) applyPendingIfAtTop()
-        adapter.submitList(FeedRows.build(state))
+
+        // Background refreshes apply immediately and bring the newest stories into view at the top.
+        val applyingPending = state.pendingNew
+        if (applyingPending && !pendingApply) {
+            pendingApply = true
+            vm.applyPending()
+        } else if (!applyingPending && pendingApply) {
+            pendingApply = false
+            scrollAfterCommit = true
+        }
+        // Manual refresh and pull-to-refresh always return to the top once the new list is ready.
+        val refreshCompleted = state.refreshUpdatedAt != manualRefreshBaseline
+        val noSources = graph.settings.enabledSources.value.isEmpty() &&
+            graph.settings.customFeeds.value.isEmpty()
+        if (manualRefreshPending && !state.refreshing && !graph.repository.refreshing.value &&
+            (refreshCompleted || noSources)
+        ) {
+            manualRefreshPending = false
+            scrollAfterCommit = true
+        }
+        val rows = FeedRows.build(if (applyingPending) state.copy(pendingNew = false) else state)
+        if (scrollAfterCommit) {
+            scrollAfterCommit = false
+            adapter.submitList(rows) { scrollFeedToTop() }
+        } else {
+            adapter.submitList(rows)
+        }
+    }
+
+    private fun refreshFromUi() {
+        manualRefreshPending = true
+        manualRefreshBaseline = vm.ui.value.refreshUpdatedAt
+        scrollFeedToTop()
+        vm.refreshManual()
+    }
+
+    private fun scrollFeedToTop() {
+        binding.feedList.stopScroll()
+        (binding.feedList.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0)
     }
 
     /** Rotates the top-bar refresh icon only while a refresh runs; resets when it stops. */
@@ -427,20 +473,9 @@ class MainActivity : BaseActivity(), FeedListener {
             }
 
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    flushAutoRead()
-                    applyPendingIfAtTop()
-                }
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) flushAutoRead()
             }
         })
-    }
-
-    /** Apply background updates automatically only when the user is at the top of the feed. */
-    private fun applyPendingIfAtTop() {
-        if (!vm.ui.value.pendingNew) return
-        val manager = binding.feedList.layoutManager as? LinearLayoutManager
-        val first = manager?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
-        if (first == 0 || first == RecyclerView.NO_POSITION) vm.applyPending()
     }
 
     private fun flushAutoRead() {
@@ -464,21 +499,111 @@ class MainActivity : BaseActivity(), FeedListener {
 
     override fun onLongPress(story: Story, anchor: View) {
         val saved = vm.ui.value.savedIds.contains(story.id)
-        val options = arrayOf(
-            getString(if (saved) R.string.cd_bookmarked else R.string.cd_bookmark),
-            getString(R.string.more_from, story.src),
-            getString(R.string.share),
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(story.src)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> onToggleSave(story)
-                    1 -> vm.setSourceFilter(story.srcId, story.src)
-                    2 -> onShare(story)
+        val source = NewsSources.BY_ID[story.srcId]
+        var dialog: AlertDialog? = null
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            minimumWidth = dp(280f)
+            setPadding(0, dp(8f), 0, dp(6f))
+        }
+        content.addView(TextView(this).apply {
+            text = story.src
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(colorAttr(MaterialR.attr.colorOnSurface))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(20f), dp(8f), dp(20f), dp(6f))
+        })
+
+        fun addAction(
+            iconRes: Int,
+            label: String,
+            iconTint: Int = mutedColor,
+            action: () -> Unit,
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(20f), 0, dp(20f), 0)
+                isClickable = true
+                isFocusable = true
+                val out = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+                setBackgroundResource(out.resourceId)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(50f),
+                )
+                setOnClickListener {
+                    dialog?.dismiss()
+                    action()
                 }
             }
+            row.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(iconTint)
+                layoutParams = LinearLayout.LayoutParams(dp(22f), dp(22f))
+            })
+            row.addView(TextView(this).apply {
+                text = label
+                textSize = 15f
+                setTextColor(colorAttr(MaterialR.attr.colorOnSurface))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginStart = dp(14f) }
+            })
+            content.addView(row)
+        }
+
+        addAction(
+            if (saved) R.drawable.ic_bookmark_off else R.drawable.ic_bookmark,
+            getString(if (saved) R.string.unsave_story else R.string.save_story),
+            if (saved) accentColor else mutedColor,
+        ) { onToggleSave(story) }
+        addAction(R.drawable.ic_source, getString(R.string.more_from, story.src)) {
+            vm.setSourceFilter(story.srcId, story.src)
+        }
+        addAction(R.drawable.ic_done_all, getString(R.string.mark_source_read)) {
+            markSourceRead(story)
+        }
+        if (source != null) {
+            addAction(R.drawable.ic_visibility_off, getString(R.string.disable_source, source.name)) {
+                disableSource(source.id, source.name)
+            }
+        }
+        addAction(R.drawable.ic_share, getString(R.string.share)) { onShare(story) }
+
+        dialog = MaterialAlertDialogBuilder(this)
+            .setView(content)
             .show()
+    }
+
+    private fun markSourceRead(story: Story) {
+        val marked = vm.markSourceRead(story.srcId, story.src)
+        if (marked.isEmpty()) {
+            Snackbar.make(
+                binding.root,
+                getString(R.string.source_already_read, story.src),
+                Snackbar.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        Snackbar.make(
+            binding.root,
+            getString(R.string.source_marked_read, story.src),
+            Snackbar.LENGTH_LONG,
+        ).setAction(R.string.undo) { vm.restoreUnread(marked) }.show()
+    }
+
+    private fun disableSource(sourceId: String, sourceName: String) {
+        vm.disableSource(sourceId)
+        Snackbar.make(
+            binding.root,
+            getString(R.string.source_disabled, sourceName),
+            Snackbar.LENGTH_LONG,
+        ).setAction(R.string.undo) { vm.enableSource(sourceId) }.show()
     }
 
     override fun onToggleSave(story: Story) {
@@ -519,7 +644,7 @@ class MainActivity : BaseActivity(), FeedListener {
     override fun onEmptyAction(action: String) {
         when (action) {
             "sources" -> startActivity(Intent(this, SourcesActivity::class.java))
-            "retry" -> vm.refreshManual()
+            "retry" -> refreshFromUi()
             "clear" -> vm.setQuery("")
         }
     }

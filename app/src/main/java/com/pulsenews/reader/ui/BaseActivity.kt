@@ -15,7 +15,10 @@ open class BaseActivity : AppCompatActivity() {
         graph = (application as PulseApp).graph
         val theme = graph.settings.appTheme.value
         appliedTheme = theme
-        if (theme == "oled") setTheme(R.style.Theme_Pulse_Oled)
+        when (theme) {
+            "oled" -> setTheme(R.style.Theme_Pulse_Oled)
+            "flexoki" -> setTheme(R.style.Theme_Pulse_Flexoki)
+        }
         super.onCreate(savedInstanceState)
     }
 

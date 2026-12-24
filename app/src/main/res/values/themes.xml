@@ -31,6 +31,7 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/light_status_bar</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="pulseMetaPoints">@color/meta_points</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Pulse.Dialog</item>
     </style>
 
@@ -63,7 +64,43 @@
         <item name="android:navigationBarColor">@color/oled_background</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="pulseMetaPoints">@color/meta_points</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Pulse.Dialog</item>
+    </style>
+
+    <style name="Theme.Pulse.Flexoki" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/flexoki_primary</item>
+        <item name="colorOnPrimary">@color/flexoki_on_primary</item>
+        <item name="colorPrimaryContainer">@color/flexoki_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/flexoki_on_primary_container</item>
+        <item name="colorSecondary">@color/flexoki_secondary</item>
+        <item name="colorOnSecondary">@color/flexoki_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/flexoki_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/flexoki_on_secondary_container</item>
+        <item name="colorSurface">@color/flexoki_surface</item>
+        <item name="colorOnSurface">@color/flexoki_on_surface</item>
+        <item name="colorSurfaceVariant">@color/flexoki_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/flexoki_on_surface_variant</item>
+        <item name="colorSurfaceContainer">@color/flexoki_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/flexoki_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/flexoki_surface_container_highest</item>
+        <item name="colorOutline">@color/flexoki_outline</item>
+        <item name="colorOutlineVariant">@color/flexoki_outline_variant</item>
+        <item name="colorError">@color/flexoki_error</item>
+        <item name="colorOnError">@color/flexoki_on_error</item>
+        <item name="colorErrorContainer">@color/flexoki_error_container</item>
+        <item name="colorOnErrorContainer">@color/flexoki_on_error_container</item>
+        <item name="android:colorBackground">@color/flexoki_background</item>
+        <item name="colorOnBackground">@color/flexoki_on_background</item>
+        <item name="android:windowBackground">@color/flexoki_background</item>
+        <item name="android:statusBarColor">@color/flexoki_background</item>
+        <item name="android:navigationBarColor">@color/flexoki_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="pulseMetaPoints">@color/flexoki_green</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Pulse.Flexoki.Dialog</item>
     </style>
 
     <style name="ThemeOverlay.Pulse.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
@@ -72,6 +109,14 @@
         <item name="colorSurface">@color/brand_surface</item>
         <item name="colorOnSurface">@color/brand_on_surface</item>
         <item name="colorOnSurfaceVariant">@color/brand_on_surface_variant</item>
+    </style>
+
+    <style name="ThemeOverlay.Pulse.Flexoki.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/flexoki_primary</item>
+        <item name="colorOnPrimary">@color/flexoki_on_primary</item>
+        <item name="colorSurface">@color/flexoki_surface</item>
+        <item name="colorOnSurface">@color/flexoki_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/flexoki_on_surface_variant</item>
     </style>
 
     <style name="Widget.Pulse.IconButton" parent="Widget.AppCompat.ImageButton">

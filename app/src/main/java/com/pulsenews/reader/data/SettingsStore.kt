@@ -58,12 +58,13 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         val migrated = base +
             (if (version < 2) NewsSources.ADDED_IN_V2 else emptySet()) +
             (if (version < 3) NewsSources.ADDED_IN_V3 else emptySet()) +
-            (if (version < 4) NewsSources.ADDED_IN_V4 else emptySet())
+            (if (version < 4) NewsSources.ADDED_IN_V4 else emptySet()) +
+            (if (version < 5) NewsSources.ADDED_IN_V5 else emptySet())
         val result = migrated.filter { NewsSources.BY_ID.containsKey(it) }.toSet()
-        if (version < 4 || stored == null) {
+        if (version < 5 || stored == null) {
             prefs.edit()
                 .putStringSet("enabled_sources", result)
-                .putInt("source_version", 4)
+                .putInt("source_version", 5)
                 .apply()
         }
         return result

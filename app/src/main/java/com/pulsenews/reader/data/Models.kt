@@ -31,6 +31,9 @@ object NewsSources {
         NewsSource("skynews", "Sky News", "news.sky.com", "world", "https://feeds.skynews.com/feeds/rss/world.xml"),
         NewsSource("cbc", "CBC News", "cbc.ca", "world", "https://www.cbc.ca/cmlink/rss-world"),
         NewsSource("abcau", "ABC Australia", "abc.net.au", "world", "https://www.abc.net.au/news/feed/51120/rss.xml"),
+        NewsSource("abcnews", "ABC News", "abcnews.com", "world", "https://abcnews.com/abcnews/topstories"),
+        NewsSource("elpaisenglish", "El País English", "english.elpais.com", "world", "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada"),
+        NewsSource("japantimes", "The Japan Times", "japantimes.co.jp", "world", "https://www.japantimes.co.jp/feed/"),
         NewsSource("ie", "Indian Express", "indianexpress.com", "india", "https://indianexpress.com/section/india/feed/"),
         NewsSource("hindu", "The Hindu", "thehindu.com", "india", "https://www.thehindu.com/news/national/feeder/default.rss"),
         NewsSource("ndtv", "NDTV", "ndtv.com", "india", "https://feeds.feedburner.com/ndtvnews-top-stories"),
@@ -38,6 +41,7 @@ object NewsSources {
         NewsSource("thoughtfulindia", "Thoughtful India", "thoughtfulindia.com", "india", "https://thoughtfulindia.com/feed.xml", weightDenominator = 30),
         NewsSource("ht", "Hindustan Times", "hindustantimes.com", "india", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"),
         NewsSource("news18", "News18", "news18.com", "india", "https://www.news18.com/rss/india.xml"),
+        NewsSource("thefederal", "The Federal", "thefederal.com", "india", "https://thefederal.com/feed"),
         NewsSource("db", "Divya Bhaskar", "divyabhaskar.co.in", "gujarat", "https://divyabhaskar.co.in/rss-v1--category-1035.xml"),
         NewsSource("sandesh", "Sandesh", "sandesh.com", "gujarat", "https://sandesh.com/rss/gujarat.xml", weightDenominator = 20),
         NewsSource("webdunia", "Webdunia Gujarati", "gujarati.webdunia.com", "gujarat", "https://gujarati.webdunia.com/rss/gujarat-news.xml", weightDenominator = 30),
@@ -56,17 +60,21 @@ object NewsSources {
         NewsSource("bs", "Business Standard", "business-standard.com", "business", "https://www.business-standard.com/rss/home_page_top_stories.rss"),
         NewsSource("businessline", "BusinessLine", "thehindubusinessline.com", "business", "https://www.thehindubusinessline.com/feeder/default.rss", weightDenominator = 30),
         NewsSource("ft", "Financial Times", "ft.com", "business", "https://www.ft.com/rss/home", weightDenominator = 30),
-        NewsSource("guardianbiz", "Guardian Business", "theguardian.com", "business", "https://www.theguardian.com/business/rss", weightDenominator = 30),
+        NewsSource("guardianbiz", "Guardian Business", "theguardian.com", "business", "https://www.theguardian.com/uk/business/rss", weightDenominator = 30),
         NewsSource("bloomberg", "Bloomberg", "bloomberg.com", "business", "https://feeds.bloomberg.com/markets/news.rss", weightDenominator = 35),
         NewsSource("marketwatch", "MarketWatch", "marketwatch.com", "business", "https://feeds.marketwatch.com/marketwatch/topstories/", weightDenominator = 30),
+        NewsSource("forbesbiz", "Forbes Business", "forbes.com", "business", "https://www.forbes.com/business/feed/"),
+        NewsSource("fortune", "Fortune", "fortune.com", "business", "https://fortune.com/feed/fortune-feeds/?id=3230629"),
         NewsSource("scidaily", "ScienceDaily", "sciencedaily.com", "science", "https://www.sciencedaily.com/rss/all.xml", weightDenominator = 30),
         NewsSource("nature", "Nature", "nature.com", "science", "https://www.nature.com/nature.rss", weightDenominator = 25, maxItems = 5),
         NewsSource("nasa", "NASA", "nasa.gov", "science", "https://www.nasa.gov/rss/dyn/breaking_news.rss", weightDenominator = 25),
         NewsSource("physorg", "Phys.org", "phys.org", "science", "https://phys.org/rss-feed/", weightDenominator = 30),
+        NewsSource("sciencenews", "Science News", "sciencenews.org", "science", "https://www.sciencenews.org/feed"),
+        NewsSource("mitnews", "MIT News", "news.mit.edu", "science", "https://news.mit.edu/rss/feed"),
 
         // AI and computer science (validated direct feeds).
         NewsSource("openai", "OpenAI", "openai.com", "ai", "https://openai.com/news/rss.xml"),
-        NewsSource("etai", "ET AI", "economictimes.indiatimes.com", "ai", "https://economictimes.indiatimes.com/tech/artificial-intelligence/rssfeeds/110870909.cms"),
+        NewsSource("etai", "ET AI", "economictimes.indiatimes.com", "ai", "https://economictimes.indiatimes.com/rssfeeds/110870909.cms"),
         NewsSource("mitai", "MIT Tech Review AI", "technologyreview.com", "ai", "https://www.technologyreview.com/topic/artificial-intelligence/feed/"),
         NewsSource("deepmind", "Google DeepMind", "deepmind.google", "ai", "https://deepmind.google/blog/rss.xml"),
         NewsSource("googleresearch", "Google Research", "research.google", "ai", "https://research.google/blog/rss/"),
@@ -75,9 +83,10 @@ object NewsSources {
         NewsSource("thedecoder", "The Decoder", "the-decoder.com", "ai", "https://the-decoder.com/feed/"),
         NewsSource("ieeecomputing", "IEEE Computing", "spectrum.ieee.org", "ai", "https://spectrum.ieee.org/feeds/topic/computing.rss"),
         NewsSource("scidailycs", "ScienceDaily CS", "sciencedaily.com", "ai", "https://www.sciencedaily.com/rss/computers_math/computer_science.xml"),
+        NewsSource("googleai", "Google AI Blog", "blog.google", "ai", "https://blog.google/innovation-and-ai/technology/ai/rss/"),
 
         // Indian and global economy.
-        NewsSource("eteconomy", "ET Economy", "economictimes.indiatimes.com", "economy", "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms"),
+        NewsSource("eteconomy", "ET Economy", "economictimes.indiatimes.com", "economy", "https://economictimes.indiatimes.com/rssfeeds/1373380680.cms"),
         NewsSource("minteconomy", "Mint Economy", "livemint.com", "economy", "https://www.livemint.com/rss/economy"),
         NewsSource("hindueconomy", "The Hindu Economy", "thehindu.com", "economy", "https://www.thehindu.com/business/economy/feeder/default.rss"),
         NewsSource("bseconomy", "Business Standard Economy", "business-standard.com", "economy", "https://www.business-standard.com/rss/economy-102.rss"),
@@ -86,26 +95,30 @@ object NewsSources {
         NewsSource("mongabayindia", "Mongabay India", "india.mongabay.com", "environment", "https://india.mongabay.com/feed/"),
         NewsSource("carbonbrief", "Carbon Brief", "carbonbrief.org", "environment", "https://www.carbonbrief.org/feed/"),
         NewsSource("hinduenvironment", "The Hindu Environment", "thehindu.com", "environment", "https://www.thehindu.com/sci-tech/energy-and-environment/feeder/default.rss"),
-        NewsSource("guardianenvironment", "Guardian Environment", "theguardian.com", "environment", "https://www.theguardian.com/environment/rss"),
+        NewsSource("guardianenvironment", "Guardian Environment", "theguardian.com", "environment", "https://www.theguardian.com/uk/environment/rss"),
+        NewsSource("mongabay", "Mongabay", "news.mongabay.com", "environment", "https://news.mongabay.com/feed/"),
+        NewsSource("yaleclimate", "Yale Climate Connections", "yaleclimateconnections.org", "environment", "https://yaleclimateconnections.org/feed/"),
 
         // Indian auto and electric vehicles.
-        NewsSource("etauto", "ET Auto", "auto.economictimes.indiatimes.com", "auto", "https://auto.economictimes.indiatimes.com/rss/industry"),
+        NewsSource("etauto", "ET Auto", "economictimes.indiatimes.com", "auto", "https://economictimes.indiatimes.com/rssfeeds/13359412.cms"),
         NewsSource("rushlane", "RushLane", "rushlane.com", "auto", "https://www.rushlane.com/feed/"),
         NewsSource("motorbeam", "MotorBeam", "motorbeam.com", "auto", "https://www.motorbeam.com/feed/"),
         NewsSource("gaadiwaadi", "GaadiWaadi", "gaadiwaadi.com", "auto", "https://gaadiwaadi.com/feed/"),
         NewsSource("autoevindia", "Auto EV India", "autoevindia.com", "auto", "https://autoevindia.com/feed/"),
         NewsSource("indiatvauto", "India TV Auto", "indiatvnews.com", "auto", "https://indiatvnews.com/rssnews/topstory-auto.xml"),
         NewsSource("evreporter", "EVreporter", "evreporter.com", "auto", "https://evreporter.com/feed/"),
+        NewsSource("electrek", "Electrek", "electrek.co", "auto", "https://electrek.co/feed/"),
+        NewsSource("evtechnews", "EV Tech News", "evtechnews.in", "auto", "https://evtechnews.in/feed/"),
 
         // Indian personal finance and wealth.
-        NewsSource("etwealth", "ET Wealth", "economictimes.indiatimes.com", "finance", "https://economictimes.indiatimes.com/wealth/rssfeeds/837555174.cms"),
-        NewsSource("etinvest", "ET Invest", "economictimes.indiatimes.com", "finance", "https://economictimes.indiatimes.com/wealth/invest/rssfeeds/48997553.cms"),
+        NewsSource("etwealth", "ET Wealth", "economictimes.indiatimes.com", "finance", "https://economictimes.indiatimes.com/rssfeeds/837555174.cms"),
+        NewsSource("etinvest", "ET Invest", "economictimes.indiatimes.com", "finance", "https://economictimes.indiatimes.com/rssfeeds/48997553.cms"),
         NewsSource("mintmoney", "Mint Money", "livemint.com", "finance", "https://www.livemint.com/rss/money"),
         NewsSource("valueresearch", "Value Research", "valueresearchonline.com", "finance", "https://www.valueresearchonline.com/rss/"),
         NewsSource("freefincal", "freefincal", "freefincal.com", "finance", "https://freefincal.com/feed/"),
         NewsSource("jagoinvestor", "JagoInvestor", "jagoinvestor.com", "finance", "https://www.jagoinvestor.com/feed/"),
         NewsSource("basunivesh", "BasuNivesh", "basunivesh.com", "finance", "https://www.basunivesh.com/feed/"),
-        NewsSource("stableinvestor", "Stable Investor", "stableinvestor.com", "finance", "https://stableinvestor.com/feed/"),
+        NewsSource("stableinvestor", "Stable Investor", "stableinvestor.com", "finance", "https://stableinvestor.com/feed"),
         NewsSource("finshots", "Finshots", "finshots.in", "finance", "https://finshots.in/archive/rss/"),
         NewsSource("kuvera", "Kuvera", "kuvera.in", "finance", "https://kuvera.in/blog/feed/"),
         NewsSource("myinvestmentideas", "My Investment Ideas", "myinvestmentideas.com", "finance", "https://myinvestmentideas.com/feed"),
@@ -123,6 +136,7 @@ object NewsSources {
         NewsSource("medicalxpress", "Medical Xpress", "medicalxpress.com", "health", "https://medicalxpress.com/rss-feed/"),
         NewsSource("guardianhealth", "Guardian Health", "theguardian.com", "health", "https://www.theguardian.com/society/health/rss"),
         NewsSource("iehealth", "Indian Express Health", "indianexpress.com", "health", "https://indianexpress.com/section/lifestyle/health/feed/"),
+        NewsSource("statnews", "STAT News", "statnews.com", "health", "https://www.statnews.com/feed/"),
 
         // Additional directory feeds. These are available in Sources but opt-in to keep refreshes light.
         NewsSource("bbctop", "BBC Top Stories", "bbc.co.uk", "world", "https://feeds.bbci.co.uk/news/rss.xml"),
@@ -148,9 +162,9 @@ object NewsSources {
         NewsSource("computerworld", "Computerworld", "computerworld.com", "tech", "https://www.computerworld.com/feed/"),
         NewsSource("ninetofivemac", "9to5Mac", "9to5mac.com", "tech", "https://9to5mac.com/feed/"),
         NewsSource("nasaimages", "NASA Image of the Day", "nasa.gov", "science", "https://www.nasa.gov/rss/dyn/lg_image_of_the_day.rss"),
-        NewsSource("spacecom", "Space.com", "space.com", "science", "https://www.space.com/feeds/all"),
+        NewsSource("spacecom", "Space.com", "space.com", "science", "https://www.space.com/feeds.xml"),
         NewsSource("scientificamerican", "Scientific American", "scientificamerican.com", "science", "https://www.scientificamerican.com/platform/syndication/rss/"),
-        NewsSource("livescience", "Live Science", "livescience.com", "science", "https://www.livescience.com/feeds/all"),
+        NewsSource("livescience", "Live Science", "livescience.com", "science", "https://www.livescience.com/feeds.xml"),
         NewsSource("quanta", "Quanta Magazine", "quantamagazine.org", "science", "https://www.quantamagazine.org/feed/"),
         NewsSource("physorgearth", "Phys.org Earth", "phys.org", "environment", "https://phys.org/rss-feed/breaking/earth-news/earth-sciences/"),
         NewsSource("bbcscience", "BBC Science & Environment", "bbc.co.uk", "science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
@@ -164,19 +178,23 @@ object NewsSources {
         NewsSource("pitchfork", "Pitchfork", "pitchfork.com", "entertainment", "https://pitchfork.com/feed/feed-news/rss"),
         NewsSource("nme", "NME", "nme.com", "entertainment", "https://www.nme.com/feed"),
         NewsSource("collider", "Collider", "collider.com", "entertainment", "https://collider.com/feed/"),
+        NewsSource("avclub", "The A.V. Club", "avclub.com", "entertainment", "https://www.avclub.com/rss.xml"),
         NewsSource("bbcentertainment", "BBC Entertainment & Arts", "bbc.co.uk", "entertainment", "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"),
         NewsSource("dezeen", "Dezeen", "dezeen.com", "design", "https://www.dezeen.com/feed/"),
         NewsSource("dezeenarchitecture", "Dezeen Architecture", "dezeen.com", "design", "https://www.dezeen.com/architecture/feed/"),
-        NewsSource("archdaily", "ArchDaily", "archdaily.com", "design", "https://www.archdaily.com/feed"),
+        NewsSource("archdaily", "ArchDaily", "archdaily.com", "design", "https://feeds.feedburner.com/Archdaily"),
         NewsSource("colossal", "Colossal", "thisiscolossal.com", "design", "https://www.thisiscolossal.com/feed/"),
         NewsSource("petapixel", "PetaPixel", "petapixel.com", "design", "https://petapixel.com/feed/"),
         NewsSource("fstoppers", "Fstoppers", "fstoppers.com", "design", "https://fstoppers.com/rss.xml"),
         NewsSource("yankodesign", "Yanko Design", "yankodesign.com", "design", "https://feeds.feedburner.com/yankodesign"),
         NewsSource("designboom", "Designboom", "designboom.com", "design", "https://www.designboom.com/feed/"),
-        NewsSource("creativebloq", "Creative Bloq", "creativebloq.com", "design", "https://www.creativebloq.com/feeds/all"),
+        NewsSource("creativebloq", "Creative Bloq", "creativebloq.com", "design", "https://www.creativebloq.com/feeds.xml"),
+        NewsSource("creativeboom", "Creative Boom", "creativeboom.com", "design", "https://www.creativeboom.com/feed/"),
+        NewsSource("designmilk", "Design Milk", "design-milk.com", "design", "https://design-milk.com/feed/"),
+        NewsSource("wallpaper", "Wallpaper*", "wallpaper.com", "design", "https://www.wallpaper.com/feeds.xml"),
         NewsSource("bonappetit", "Bon Appétit", "bonappetit.com", "lifestyle", "https://www.bonappetit.com/feed/rss"),
         NewsSource("minimalistbaker", "Minimalist Baker", "minimalistbaker.com", "lifestyle", "https://minimalistbaker.com/feed/"),
-        NewsSource("smittenkitchen", "Smitten Kitchen", "smittenkitchen.com", "lifestyle", "https://smittenkitchen.com/feed/"),
+        NewsSource("smittenkitchen", "Smitten Kitchen", "smittenkitchen.com", "lifestyle", "https://feeds.feedburner.com/smittenkitchen"),
         NewsSource("vegrecipesindia", "Veg Recipes of India", "vegrecipesofindia.com", "lifestyle", "https://www.vegrecipesofindia.com/feed/"),
         NewsSource("atlasobscura", "Atlas Obscura", "atlasobscura.com", "lifestyle", "https://www.atlasobscura.com/feeds/latest"),
         NewsSource("lifehacker", "Lifehacker", "lifehacker.com", "lifestyle", "https://lifehacker.com/feed/rss"),
@@ -184,6 +202,10 @@ object NewsSources {
         NewsSource("ielifestyle", "Indian Express Lifestyle", "indianexpress.com", "lifestyle", "https://indianexpress.com/section/lifestyle/feed/"),
         NewsSource("apartmenttherapy", "Apartment Therapy", "apartmenttherapy.com", "lifestyle", "https://www.apartmenttherapy.com/main.rss"),
         NewsSource("nomadicmatt", "Nomadic Matt", "nomadicmatt.com", "lifestyle", "https://www.nomadicmatt.com/travel-blog/feed/"),
+        NewsSource("101cookbooks", "101 Cookbooks", "101cookbooks.com", "lifestyle", "https://www.101cookbooks.com/feed"),
+        NewsSource("justonecookbook", "Just One Cookbook", "justonecookbook.com", "lifestyle", "https://www.justonecookbook.com/feed/"),
+        NewsSource("thewoksoflife", "The Woks of Life", "thewoksoflife.com", "lifestyle", "https://thewoksoflife.com/feed/"),
+        NewsSource("eater", "Eater", "eater.com", "lifestyle", "https://www.eater.com/rss/index.xml"),
     )
 
     val BY_ID: Map<String, NewsSource> = ALL.associateBy { it.id }
@@ -213,6 +235,13 @@ object NewsSources {
         "safalniveshak", "marcellus", "fundsindia", "personalfinanceplan",
     )
 
+    /** Image-rich outlets added in 1.4.4, enabled when upgrading. */
+    val ADDED_IN_V5: Set<String> = setOf(
+        "abcnews", "elpaisenglish", "japantimes", "thefederal", "googleai",
+        "electrek", "evtechnews", "mongabay", "yaleclimate", "statnews",
+        "forbesbiz", "fortune", "sciencenews", "mitnews",
+    )
+
     /** Extra directory feeds are installed but opt-in, preserving a bounded default refresh load. */
     val OPTIONAL_IN_V3: Set<String> = setOf(
         "bbctop", "nytworld", "nythome", "hinduhome", "iefront", "indiatodayindia",
@@ -228,9 +257,16 @@ object NewsSources {
         "ielifestyle", "apartmenttherapy", "nomadicmatt",
     )
 
+    /** Additional image-rich design, culture and food feeds; opt-in like other directory feeds. */
+    val OPTIONAL_IN_V5: Set<String> = setOf(
+        "creativeboom", "designmilk", "wallpaper", "avclub",
+        "101cookbooks", "justonecookbook", "thewoksoflife", "eater",
+    )
+
     val DEFAULT_ENABLED: Set<String> = ALL.map { it.id }
         .filterNot {
-            it == "time" || it == "scmp" || it == "globalnews" || it in OPTIONAL_IN_V3
+            it == "time" || it == "scmp" || it == "globalnews" ||
+                it in OPTIONAL_IN_V3 || it in OPTIONAL_IN_V5
         }.toSet()
     val CATEGORY_ORDER: List<String> = listOf(
         "world", "india", "gujarat", "tech", "ai", "economy", "environment", "auto",

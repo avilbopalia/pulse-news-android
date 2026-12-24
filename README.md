@@ -1,19 +1,20 @@
 # Pulse News (Android)
 
-Native Kotlin/Android version of the Pulse news reader: 151 direct RSS/JSON outlets across
+Native Kotlin/Android version of the Pulse news reader: 173 direct RSS/JSON outlets across
 world, India, Gujarat, tech, AI + computer science, economy, environment, auto + EV, personal
 finance, health, business and science, plus opt-in entertainment, design and lifestyle feeds.
-Includes cross-outlet clustering, an offline-first clean reader, triage gestures and watchlist
+Includes image-rich world, Indian, AI, climate, health, business, science and food/design/culture
+feeds. Cross-outlet clustering, an offline-first clean reader, triage gestures and watchlist
 alerts. Gaming and sports feeds are intentionally excluded.
 
 ## Features
 
 - **Feed**: hot/new ordering, 48-hour window, deduplication and cross-outlet clusters
   ("+N coverage"), category sections, unread/priority/saved filters, outlet filter, full-text
-  search, four layouts (list, cards, magazine, compact), pull-to-refresh and a non-disruptive
-  "New stories" bar for background updates. Refresh status is shown in the top bar only (rotating
-  refresh icon while refreshing, displayed-story count when idle, tap the count to refresh); no
-  on-screen spinner ever covers the feed.
+  search, four layouts (list, cards, magazine, compact), pull-to-refresh and automatic top-of-feed
+  updates from manual or background refreshes. Refresh status is shown in the top bar only
+  (rotating refresh icon while refreshing, displayed-story count when idle, tap the count to
+  refresh); no on-screen spinner ever covers the feed.
 - **Triage**: tap to read, swipe right to mark read/unread, swipe left to save, long-press for
   save / more-from-outlet / share, undo snackbars, saved-story badge and saved tab. Optional
   Feedly-style auto-read marks stories that scroll completely off the top in every category and
@@ -23,8 +24,8 @@ alerts. Gaming and sports feeds are intentionally excluded.
   next-story navigation, text size S/M/L, sans/serif/mono, auto/paper/OLED themes, EinkBro support.
 - **Highlights**: long-press any paragraph to highlight it and attach a note; notes persist in
   SQLite and can be copied to the clipboard.
-- **Sources**: 151 validated outlets with 89 enabled by default; 59 additional directory feeds are
-  opt-in to preserve a bounded default refresh load. Per-feed health and HTTP status, priority
+- **Sources**: 173 validated outlets with 103 enabled by default; 67 additional directory feeds
+  are opt-in (plus 3 world feeds kept off until selected) to preserve a bounded default refresh load. Per-feed health and HTTP status, priority
   outlets, muted keywords (dim or hide), watchlist keywords with notifications, up to 3 custom
   HTTPS feeds (direct fetch + rss2json fallback), OPML export, reading statistics with a chart.
 - **Background**: offline feed cache, conditional GET (ETag/Last-Modified), hourly persisted
@@ -39,7 +40,7 @@ app/src/main/java/com/pulsenews/reader/
   AppGraph.kt / PulseApp.kt        dependency graph, app startup, night mode
   data/
     Models.kt                      Story, sources, article/highlight models, JSON
-    NewsSources (in Models.kt)     151 outlet definitions, core/opt-in defaults + categories
+    NewsSources (in Models.kt)     173 outlet definitions, core/opt-in defaults + categories
     FeedParser.kt                  RSS 2.0 / RDF / Atom, HN Algolia, Lobsters, rss2json
     Clustering.kt                  hot score, 48h window, dedupe + clustering
     Network.kt                     OkHttp, conditional GET, JSON POST
@@ -61,9 +62,28 @@ included wrapper).
 ./gradlew :app:assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/app-release.apk`. Release signing is optional: copy
-`signing.properties.example` to `signing.properties` (git-ignored) and point it at your own
+Output: `app/build/outputs/apk/release/app-release.apk`. Release signing is optional locally:
+copy `signing.properties.example` to `signing.properties` (git-ignored) and point it at your own
 keystore to sign release builds. Never commit a keystore or passwords.
+
+### Automated releases
+
+Pushing to `main` runs `.github/workflows/android-release.yml`:
+
+1. Runs unit tests and builds a signed minified release APK.
+2. If the current `versionName` has not been released yet, tags and releases it; otherwise bumps
+   the patch version and `versionCode` in `app/build.gradle` and commits that bump.
+3. Pushes the `vX.Y.Z` tag and creates a GitHub Release with
+   `PulseNews-vX.Y.Z-release.apk`.
+
+Configure these repository secrets once (Settings → Secrets and variables → Actions):
+
+- `ANDROID_KEYSTORE_BASE64` — base64 of `keystore/pulse-release.jks`
+- `ANDROID_STORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Local builds remain available as a backup and for quick checks.
 
 ## Scaling to hundreds of sources
 

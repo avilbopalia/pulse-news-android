@@ -44,6 +44,7 @@ data class UiState(
     val emptyAction: String? = null,
     val totalNews: Int = 0,
     val endText: String = "",
+    val refreshUpdatedAt: Long = 0L,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -92,6 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         observe(repo.refreshing)
         observe(repo.initialized)
         observe(repo.settled)
+        observe(repo.lastUpdated)
         observe(settings.readIds)
         observe(settings.saved)
         observe(settings.srcPrio)
@@ -248,6 +250,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             emptyAction = emptyAction,
             totalNews = filteredSize,
             endText = endText,
+            refreshUpdatedAt = repo.lastUpdated.value,
         )
     }
 
@@ -348,6 +351,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreSaved(stories: List<Story>) {
         settings.restoreSaved(stories)
+        recompute()
+    }
+
+    /** Marks every loaded story from one outlet read; returns the newly added read IDs for undo. */
+    fun markSourceRead(sourceId: String, sourceName: String): List<String> {
+        val read = settings.readIds.value
+        val stories = (repo.snapshot.value + repo.live.value)
+            .distinctBy { it.id }
+            .filter { story ->
+                story.srcId == sourceId || story.src == sourceName ||
+                    story.cluster.any { it.srcId == sourceId || it.src == sourceName }
+            }
+        val ids = stories.flatMap { it.readIdentityIds() }.distinct().filterNot { it in read }
+        if (ids.isNotEmpty()) {
+            settings.markAllRead(ids)
+            recompute()
+        }
+        return ids
+    }
+
+    fun restoreUnread(ids: Collection<String>) {
+        settings.markUnread(ids)
+        recompute()
+    }
+
+    fun disableSource(sourceId: String) {
+        settings.setSourceEnabled(sourceId, false)
+        if (srcFilter == sourceId) {
+            srcFilter = ""
+            srcFilterName = ""
+        }
+        repo.onSourcesChanged()
+        recompute()
+    }
+
+    fun enableSource(sourceId: String) {
+        settings.setSourceEnabled(sourceId, true)
+        repo.onSourcesChanged()
         recompute()
     }
 }

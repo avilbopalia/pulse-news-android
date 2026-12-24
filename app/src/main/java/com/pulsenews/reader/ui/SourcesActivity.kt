@@ -14,7 +14,6 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -328,8 +327,8 @@ class SourcesActivity : BaseActivity() {
             val mutedColor = colorAttr(MaterialR.attr.colorOnSurfaceVariant)
             val onSurface = colorAttr(MaterialR.attr.colorOnSurface)
             val primary = colorAttr(MaterialR.attr.colorPrimary)
-            val errorColor = ContextCompat.getColor(this, R.color.brand_error)
-            val okColor = ContextCompat.getColor(this, R.color.meta_points)
+            val errorColor = colorAttr(MaterialR.attr.colorError)
+            val okColor = colorAttr(R.attr.pulseMetaPoints)
             val disabledDot = withAlpha(mutedColor, 70)
             val starOff = withAlpha(onSurface, 80)
 

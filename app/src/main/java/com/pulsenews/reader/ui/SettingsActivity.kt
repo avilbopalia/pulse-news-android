@@ -43,11 +43,18 @@ class SettingsActivity : BaseActivity() {
                 showChoice(
                     getString(R.string.theme),
                     listOf("system" to getString(R.string.theme_system), "light" to getString(R.string.theme_light),
+                        "flexoki" to getString(R.string.theme_flexoki),
                         "dark" to getString(R.string.theme_dark), "oled" to getString(R.string.theme_oled_full)),
                     settings.appTheme.value,
                 ) { value ->
+                    val previous = settings.appTheme.value
                     settings.setAppTheme(value)
                     PulseApp.applyNightMode(value)
+                    // If the day/night mode itself did not change (light <-> flexoki,
+                    // dark <-> oled), AppCompat will not recreate for us.
+                    if (PulseApp.resolvesToNight(previous) == PulseApp.resolvesToNight(value)) {
+                        recreate()
+                    }
                 }
             })
             content.addView(Panels.settingRow(this, getString(R.string.layout), layoutLabel(settings.layout.value)) {
@@ -146,6 +153,7 @@ class SettingsActivity : BaseActivity() {
 
     private fun themeLabel(value: String): String = when (value) {
         "light" -> getString(R.string.theme_light)
+        "flexoki" -> getString(R.string.theme_flexoki)
         "dark" -> getString(R.string.theme_dark)
         "oled" -> getString(R.string.theme_oled_full)
         else -> getString(R.string.theme_system)

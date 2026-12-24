@@ -92,6 +92,13 @@
     <string name="removed">removed</string>
     <string name="continued">… continued on the original page</string>
     <string name="more_from">more from %1$s</string>
+    <string name="save_story">save story</string>
+    <string name="unsave_story">remove from saved</string>
+    <string name="mark_source_read">mark all from this source as read</string>
+    <string name="disable_source">disable %1$s</string>
+    <string name="source_disabled">disabled %1$s</string>
+    <string name="source_marked_read">all %1$s stories marked read</string>
+    <string name="source_already_read">all %1$s stories are already read</string>
     <string name="news">news</string>
     <string name="updated">updated</string>
     <string name="reads">reads</string>
@@ -122,6 +129,7 @@
     <string name="appearance">appearance</string>
     <string name="theme_system">system</string>
     <string name="theme_light">light</string>
+    <string name="theme_flexoki">light · flexoki</string>
     <string name="theme_dark">dark</string>
     <string name="theme_oled_full">dark · pure black</string>
     <string name="notifications">notifications</string>

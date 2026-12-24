@@ -27,6 +27,12 @@ class NewsSourcesTest {
         assertTrue(NewsSources.ADDED_IN_V4.all { it in NewsSources.BY_ID })
         assertTrue(NewsSources.DEFAULT_ENABLED.containsAll(NewsSources.ADDED_IN_V4))
         assertTrue(NewsSources.ADDED_IN_V4.intersect(NewsSources.OPTIONAL_IN_V3).isEmpty())
+        assertTrue(NewsSources.ADDED_IN_V5.all { it in NewsSources.BY_ID })
+        assertTrue(NewsSources.DEFAULT_ENABLED.containsAll(NewsSources.ADDED_IN_V5))
+        assertTrue(NewsSources.OPTIONAL_IN_V5.all { it in NewsSources.BY_ID })
+        assertTrue(NewsSources.DEFAULT_ENABLED.intersect(NewsSources.OPTIONAL_IN_V5).isEmpty())
+        assertTrue(NewsSources.ADDED_IN_V5.intersect(NewsSources.OPTIONAL_IN_V5).isEmpty())
+        assertTrue(NewsSources.OPTIONAL_IN_V5.intersect(NewsSources.OPTIONAL_IN_V3).isEmpty())
         assertTrue(NewsSources.DEFAULT_ENABLED.intersect(NewsSources.OPTIONAL_IN_V3).isEmpty())
     }
 
