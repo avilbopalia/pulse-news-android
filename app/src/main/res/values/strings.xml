@@ -67,6 +67,8 @@
     <string name="undo">undo</string>
     <string name="marked_read">marked read</string>
     <string name="marked_unread">marked unread</string>
+    <string name="page_marked_read">all unread stories on this page marked read</string>
+    <string name="page_already_read">no unread stories on this page</string>
     <string name="saved_story">saved</string>
     <string name="cleared_read">cleared read</string>
     <string name="font">font</string>
@@ -172,6 +174,7 @@
     <string name="cd_saved">saved stories</string>
     <string name="cd_sources">sources and filters</string>
     <string name="cd_settings">settings</string>
+    <string name="cd_mark_all_read">mark all read on this page</string>
     <string name="cd_sort">change order</string>
     <string name="cd_layout">change layout</string>
     <string name="cd_back">back</string>

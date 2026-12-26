@@ -38,6 +38,7 @@ data class UiState(
     val readIds: Set<String> = emptySet(),
     val savedIds: Set<String> = emptySet(),
     val savedCount: Int = 0,
+    val hasUnreadOnPage: Boolean = false,
     val fontSize: Int = 1,
     val emptyText: String = "",
     val emptyHint: String = "",
@@ -67,6 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var displayLimit = DISPLAY_PAGE
     @Volatile private var filteredSize = 0
     @Volatile private var loadMorePending = false
+    @Volatile private var pageStories: List<Story> = emptyList()
     private var displayKey = ""
 
     private companion object {
@@ -186,6 +188,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             displayLimit = DISPLAY_PAGE
         }
         filteredSize = unreadFiltered.size
+        pageStories = unreadFiltered
+        val hasUnreadOnPage = unreadFiltered.any { !it.isRead(readSet) }
         val news = unreadFiltered.take(displayLimit)
         loadMorePending = false
         val endText = if (news.isEmpty()) "" else if (news.size < filteredSize) {
@@ -242,6 +246,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             readIds = readSet,
             savedIds = savedIds,
             savedCount = savedList.size,
+            hasUnreadOnPage = hasUnreadOnPage,
             fontSize = settings.fontSize.value,
             emptyText = emptyText,
             emptyHint = if (catNow == "saved" && savedList.isEmpty()) {
@@ -364,6 +369,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     story.cluster.any { it.srcId == sourceId || it.src == sourceName }
             }
         val ids = stories.flatMap { it.readIdentityIds() }.distinct().filterNot { it in read }
+        if (ids.isNotEmpty()) {
+            settings.markAllRead(ids)
+            recompute()
+        }
+        return ids
+    }
+
+    /** Marks every currently filtered story on this page read; returns the new read IDs for undo. */
+    fun markCurrentPageRead(): List<String> {
+        val read = settings.readIds.value
+        val ids = pageStories
+            .filterNot { it.isRead(read) }
+            .flatMap { it.readIdentityIds() }
+            .distinct()
+            .filterNot { it in read }
         if (ids.isNotEmpty()) {
             settings.markAllRead(ids)
             recompute()

@@ -22,7 +22,7 @@
 
             <ImageButton
                 android:id="@+id/btn_search"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_search"
                 android:contentDescription="@string/cd_search" />
 
@@ -33,20 +33,20 @@
 
             <ImageButton
                 android:id="@+id/btn_sort"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_fire"
                 app:tint="?attr/colorPrimary"
                 android:contentDescription="@string/cd_sort" />
 
             <ImageButton
                 android:id="@+id/btn_layout"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_view_list"
                 android:contentDescription="@string/cd_layout" />
 
             <ImageButton
                 android:id="@+id/btn_refresh"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_refresh"
                 android:contentDescription="@string/cd_refresh" />
 
@@ -54,11 +54,10 @@
                 android:id="@+id/story_count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="40dp"
                 android:minHeight="44dp"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:paddingTop="6dp"
                 android:paddingBottom="6dp"
                 android:gravity="center"
@@ -70,13 +69,20 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp"
                 android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/btn_mark_all"
+                style="@style/Widget.Pulse.TopBarIcon"
+                android:src="@drawable/ic_done_all"
+                android:contentDescription="@string/cd_mark_all_read" />
+
             <FrameLayout
-                android:layout_width="44dp"
+                android:layout_width="40dp"
                 android:layout_height="44dp">
 
                 <ImageButton
                     android:id="@+id/btn_saved"
-                    style="@style/Widget.Pulse.IconButton"
+                    style="@style/Widget.Pulse.TopBarIcon"
                     android:src="@drawable/ic_bookmark_off"
                     android:contentDescription="@string/cd_saved" />
 
@@ -86,7 +92,7 @@
                     android:layout_height="16dp"
                     android:layout_gravity="top|end"
                     android:layout_marginTop="2dp"
-                    android:layout_marginEnd="2dp"
+                    android:layout_marginEnd="0dp"
                     android:background="@drawable/bg_badge"
                     android:gravity="center"
                     android:textColor="?attr/colorOnPrimary"
@@ -98,13 +104,13 @@
 
             <ImageButton
                 android:id="@+id/btn_sources"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_layers"
                 android:contentDescription="@string/cd_sources" />
 
             <ImageButton
                 android:id="@+id/btn_more"
-                style="@style/Widget.Pulse.IconButton"
+                style="@style/Widget.Pulse.TopBarIcon"
                 android:src="@drawable/ic_settings"
                 android:contentDescription="@string/cd_settings" />
         </LinearLayout>

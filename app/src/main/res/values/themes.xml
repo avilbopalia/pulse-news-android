@@ -128,6 +128,13 @@
         <item name="android:tint">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <!-- Main feed bar fits eight 24dp actions plus the story-count slot on 360dp phones. -->
+    <style name="Widget.Pulse.TopBarIcon" parent="Widget.Pulse.IconButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:padding">8dp</item>
+    </style>
+
     <style name="Widget.Pulse.Chip" parent="Widget.Material3.Chip.Filter">
         <item name="checkedIconVisible">false</item>
         <item name="chipCornerRadius">10dp</item>

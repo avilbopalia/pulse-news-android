@@ -148,6 +148,7 @@ class MainActivity : BaseActivity(), FeedListener {
         binding.btnClearQuery.setOnClickListener { vm.setQuery("") }
         binding.btnSort.setOnClickListener { vm.toggleSort() }
         binding.btnRefresh.setOnClickListener { refreshFromUi() }
+        binding.btnMarkAll.setOnClickListener { markCurrentPageRead() }
         binding.btnSaved.setOnClickListener { vm.toggleSavedTab() }
         binding.btnSources.setOnClickListener {
             startActivity(Intent(this, SourcesActivity::class.java))
@@ -190,6 +191,8 @@ class MainActivity : BaseActivity(), FeedListener {
 
         binding.btnSort.setImageResource(if (state.sort == "hot") R.drawable.ic_fire else R.drawable.ic_clock)
         binding.btnLayout.setImageResource(layoutIcon(state.layout))
+        binding.btnMarkAll.isEnabled = state.hasUnreadOnPage
+        binding.btnMarkAll.alpha = if (state.hasUnreadOnPage) 1f else 0.38f
         binding.btnSaved.setImageResource(
             if (state.category == "saved") R.drawable.ic_bookmark else R.drawable.ic_bookmark_off
         )
@@ -230,7 +233,7 @@ class MainActivity : BaseActivity(), FeedListener {
                 )
                 // Full label only where it fits; small screens and large font scales get the
                 // bare number (the full text remains the content description).
-                val wideBar = resources.configuration.screenWidthDp >= 360 &&
+                val wideBar = resources.configuration.screenWidthDp >= 400 &&
                     resources.configuration.fontScale < 1.15f
                 binding.storyCount.text = if (wideBar) countText else state.totalNews.toString()
                 binding.storyCount.contentDescription =
@@ -331,17 +334,17 @@ class MainActivity : BaseActivity(), FeedListener {
                 vm.clearSourceFilter()
             })
         }
-        if (state.unreadOnly) {
-            container.addView(filterChip(getString(R.string.unread_only)) {
-                vm.setUnreadOnly(false)
-            })
-        }
         container.addView(categoryChip(getString(R.string.all), state.category == "all") {
             vm.setCategory("all")
         })
         container.addView(categoryChip(getString(R.string.unread), state.category == "unread") {
             vm.setCategory("unread")
         })
+        if (state.category != "unread" && state.category != "saved") {
+            container.addView(categoryChip(getString(R.string.unread_only), state.unreadOnly) {
+                vm.setUnreadOnly(!state.unreadOnly)
+            })
+        }
         if (state.hasPriority) {
             container.addView(categoryChip(getString(R.string.prio_chip), state.category == "priority") {
                 vm.setCategory("priority")
@@ -433,17 +436,27 @@ class MainActivity : BaseActivity(), FeedListener {
                 val story = holder.bound ?: return
                 val state = vm.ui.value
                 val removing = if (direction == ItemTouchHelper.RIGHT) {
-                    state.category == "unread" || (state.unreadOnly && state.category != "saved")
+                    SwipeRules.removesOnReadSwipe(state.category, state.unreadOnly)
                 } else {
-                    state.category == "saved" && state.savedIds.contains(story.id)
+                    SwipeRules.removesOnSaveSwipe(
+                        state.category,
+                        state.savedIds.contains(story.id),
+                    )
                 }
-                // Do not let ItemTouchHelper spring the row back before ListAdapter removes it:
-                // hide the swiped row and let the following rows slide up into its space.
-                if (removing) viewHolder.itemView.visibility = View.INVISIBLE
+                if (removing) {
+                    // Hide the row and let the following rows slide up once ListAdapter removes it.
+                    viewHolder.itemView.visibility = View.INVISIBLE
+                } else {
+                    // Keep the card in place: snap it back and rebind so read/saved styling updates.
+                    viewHolder.itemView.visibility = View.VISIBLE
+                    viewHolder.itemView.translationX = 0f
+                    viewHolder.itemView.translationY = 0f
+                    val position = viewHolder.bindingAdapterPosition
+                    if (position != RecyclerView.NO_POSITION) adapter.notifyItemChanged(position)
+                }
                 if (direction == ItemTouchHelper.LEFT) {
                     onToggleSave(story)
                 } else {
-                    // Outside unread-only views this keeps the row in place, just greyed out.
                     vm.toggleRead(story)
                 }
             }
@@ -578,6 +591,23 @@ class MainActivity : BaseActivity(), FeedListener {
         dialog = MaterialAlertDialogBuilder(this)
             .setView(content)
             .show()
+    }
+
+    private fun markCurrentPageRead() {
+        val marked = vm.markCurrentPageRead()
+        if (marked.isEmpty()) {
+            Snackbar.make(
+                binding.root,
+                getString(R.string.page_already_read),
+                Snackbar.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        Snackbar.make(
+            binding.root,
+            getString(R.string.page_marked_read),
+            Snackbar.LENGTH_LONG,
+        ).setAction(R.string.undo) { vm.restoreUnread(marked) }.show()
     }
 
     private fun markSourceRead(story: Story) {

@@ -43,6 +43,7 @@ import com.pulsenews.reader.util.readerTypeface
 import com.pulsenews.reader.util.roundedDrawable
 import com.pulsenews.reader.util.timeAgo
 import com.pulsenews.reader.util.tint
+import com.pulsenews.reader.util.upgradeHttps
 import com.pulsenews.reader.util.withAlpha
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,7 @@ class ReaderActivity : BaseActivity() {
         binding.readerOpenOriginal.setOnClickListener { openLink(story.url) }
         binding.readerCopyNotes.setOnClickListener { copyNotes() }
         binding.readerNextCard.setOnClickListener { openNext() }
+        binding.readerLeadImage.setOnClickListener { openLink(story.thumb) }
     }
 
     private fun applyReaderTheme() {
@@ -164,7 +166,34 @@ class ReaderActivity : BaseActivity() {
         renderClusterChips()
         renderNextCard()
         binding.readerVideos.removeAllViews()
+        // Show the feed thumbnail immediately; it stays when the extracted article has no image.
+        updateLeadImage(emptyList())
         loadArticle()
+    }
+
+    private fun updateLeadImage(blocks: List<ArticleBlock>) {
+        val url = story.thumb.trim()
+        val hasArticleImage = blocks.any {
+            it.type == ArticleBlockType.IMAGE && it.imageUrl.isNotBlank()
+        }
+        val show = url.isNotBlank() && !hasArticleImage
+        if (show) {
+            binding.readerLeadImage.visibility = View.VISIBLE
+            if (binding.readerLeadImage.tag != url) {
+                binding.readerLeadImage.tag = url
+                Glide.with(binding.readerLeadImage)
+                    .load(upgradeHttps(url))
+                    .centerCrop()
+                    .into(binding.readerLeadImage)
+            }
+        } else {
+            binding.readerLeadImage.visibility = View.GONE
+            if (binding.readerLeadImage.tag != null) {
+                binding.readerLeadImage.tag = null
+                Glide.with(binding.readerLeadImage).clear(binding.readerLeadImage)
+                binding.readerLeadImage.setImageDrawable(null)
+            }
+        }
     }
 
     private fun updateSaveButton() {
@@ -278,6 +307,7 @@ class ReaderActivity : BaseActivity() {
         binding.readerSummary.visibility = if (story.summary.isBlank()) View.GONE else View.VISIBLE
         binding.readerSummary.text = story.summary
         binding.readerMins.text = ""
+        updateLeadImage(emptyList())
         updateCopyNotes()
     }
 
@@ -285,6 +315,7 @@ class ReaderActivity : BaseActivity() {
         truncated = truncated || cached.blocks.size >= 48
         binding.readerStatus.visibility = View.GONE
         binding.readerSummary.visibility = View.GONE
+        updateLeadImage(cached.blocks)
         val words = cached.plainText.split(WHITESPACE_RE).count { it.isNotBlank() }
         binding.readerMins.text = if (words > 0) "${max(1, (words / 200.0).roundToInt())} ${getString(R.string.min_read)}" else ""
         binding.readerContinued.visibility = if (truncated) View.VISIBLE else View.GONE
