@@ -54,3 +54,26 @@ least 12 opted-in testers for 14 continuous days before production access.
 - [ ] Keep `targetSdk` current each August when Play raises the minimum;
       bump `versionCode` for every release.
 - [ ] Monitor Android vitals/crash reports and reply to user reviews.
+- [ ] Add instrumentation/UI tests for the main feed, reader, sources, settings,
+      and theme/configuration flows.
+- [ ] Expand unit coverage for `SettingsStore`, `PulseDb`, refresh concurrency,
+      notification behavior, theme changes, and configuration changes.
+- [ ] Add database migration tests for each supported schema upgrade.
+- [ ] Replace silent exception handling in feed refresh, article extraction,
+      persistence, and background jobs with privacy-safe diagnostics.
+- [ ] Fix read-statistics behavior for existing read IDs, and ensure multi-day
+      gaps reset intermediate history days correctly.
+- [ ] Centralize mutable settings persistence behind one coroutine/persistence
+      layer instead of direct `SharedPreferences` writes.
+- [ ] Move to a Gradle version catalog and add dependency locking so Android,
+      Kotlin, OkHttp, Glide, Material, and test dependency versions are
+      reproducible.
+- [ ] Reduce lifecycle-bound UI complexity by extracting or migrating large
+      `MainActivity` and `SourcesActivity` implementations into smaller view,
+      adapter, or Compose components.
+- [ ] Expand release automation to lint, unit tests, debug/release builds,
+      `bundleRelease`, and AAB verification.
+- [ ] Add a CI matrix for JDK 17 and Android API/SDK compatibility, including
+      Android 15 and Android 16 behavior.
+- [ ] Capture Play screenshots and preview the app across compact, default,
+      tablet, RTL, dark, OLED, and high text-scale configurations.
