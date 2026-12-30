@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew \
+          bash scripts/gradlew-retry.sh \
             :app:lintDebug \
             :app:testDebugUnitTest \
             :app:assembleDebug \
@@ -107,6 +107,17 @@ jobs:
             "build-tools;36.0.0" \
             "platform-tools" >/dev/null
 
+      - name: Allow KVM access for the emulator process
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            ls -la /dev/kvm
+          else
+            echo "::error::/dev/kvm is not available on this runner"
+            exit 1
+          fi
+
       - name: Run instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -114,8 +125,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 300
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest -Ppulse.sdk=${{ matrix.sdk }} --no-daemon --stacktrace
+          script: bash scripts/gradlew-retry.sh :app:connectedDebugAndroidTest -Ppulse.sdk=${{ matrix.sdk }} --no-daemon --stacktrace
 
   release:
     name: Build and publish signed release
@@ -205,7 +218,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew \
+          bash scripts/gradlew-retry.sh \
             :app:lintDebug \
             :app:testDebugUnitTest \
             :app:assembleDebug \
