@@ -45,36 +45,59 @@ app/src/main/java/com/pulsenews/reader/
     Clustering.kt                  hot score, 48h window, dedupe + clustering
     Network.kt                     OkHttp, conditional GET, JSON POST
     Repository.kt                  refresh queue, stable snapshot, pending-updates bar
-    Db.kt                          SQLite: feeds, 20k read IDs, articles, highlights, eviction
-    SettingsStore.kt               prefs: sources/saved/mutes/watches + async read history
+    PulseStore.kt / Db.kt          storage boundary + SQLite feeds/read IDs/articles/highlights
+    DbSchema.kt                    canonical schema + v1→v2→v3 migration SQL
+    SettingsStore.kt               persisted settings, sources, saved, stats, read history
+    PrefsPersistence.kt            single ordered background writer for prefs/SQLite
+    ReadStatsCalc.kt               pure 7-day reading-statistics calculation
     ArticleExtractor.kt            local readability extraction + Jina fallback
   ui/                              Main/Reader/Sources/Settings, ViewModel, adapters
+    FeedChipController.kt          category/filter chips
+    FeedPullUpController.kt        pull-up mark-remaining gesture
+    SourceRowController.kt         source row toggle/health/priority binding
+    StoryActionMenu.kt             story long-press menu
+    BaseActivity.kt / util/Insets  edge-to-edge system-bar + IME insets
+  util/Diagnostics.kt              privacy-safe, redacted diagnostic logging
   job/RefreshJobService.kt         hourly background refresh
   notifications/                   watchlist channel + notifications
 ```
 
+The release target is `compileSdk`/`targetSdk` 36 (Android 16) with edge-to-edge insets handled
+on Main, Reader, Sources and Settings. Dependencies are declared in `gradle/libs.versions.toml`
+and locked in `app/gradle.lockfile` / `settings-gradle.lockfile`.
+
 ## Build
 
-Requirements: JDK 17 and Android SDK 34 (AGP 8.7.3, Kotlin 2.0.21, Gradle 8.9 via the
+Requirements: JDK 17 and Android SDK 36 (AGP 8.10.1, Kotlin 2.0.21, Gradle 8.11.1 via the
 included wrapper).
 
 ```sh
+./gradlew :app:assembleDebug
 ./gradlew :app:assembleRelease
+./gradlew :app:bundleRelease
 ```
 
-Output: `app/build/outputs/apk/release/app-release.apk`. Release signing is optional locally:
+Outputs: `app/build/outputs/apk/debug/app-debug.apk`,
+`app/build/outputs/apk/release/app-release.apk`, and
+`app/build/outputs/bundle/release/app-release.aab` for Play. Release signing is optional locally:
 copy `signing.properties.example` to `signing.properties` (git-ignored) and point it at your own
 keystore to sign release builds. Never commit a keystore or passwords.
 
-### Automated releases
+### Automated CI and releases
 
-Pushing to `main` runs `.github/workflows/android-release.yml`:
+`.github/workflows/android-release.yml` runs on pull requests, pushes to `main`, and manual
+dispatch:
 
-1. Runs unit tests and builds a signed minified release APK.
-2. If the current `versionName` has not been released yet, tags and releases it; otherwise bumps
-   the patch version and `versionCode` in `app/build.gradle` and commits that bump.
-3. Pushes the `vX.Y.Z` tag and creates a GitHub Release with
-   `PulseNews-vX.Y.Z-release.apk`.
+1. A verification matrix on JDK 17 across Android API/SDK 35 (Android 15) and 36 (Android 16)
+   runs `lintDebug`, unit tests, `assembleDebug`, and `assembleDebugAndroidTest`, while an API 35/36
+   emulator matrix executes `connectedDebugAndroidTest`.
+2. On non-PR runs from a human actor, the release job lints/tests again and builds the debug APK,
+   signed minified release APK, and signed Play AAB.
+3. The workflow verifies the APK with `apksigner`, verifies the AAB archive/JAR signature and
+   required base entries, then preserves the automatic version rule: if the current `versionName`
+   already has a tag it bumps the patch version and `versionCode` in `app/build.gradle`, commits
+   that bump, pushes the `vX.Y.Z` tag, and creates/updates the GitHub Release with
+   `PulseNews-vX.Y.Z-release.apk` and `PulseNews-vX.Y.Z-release.aab`.
 
 Configure these repository secrets once (Settings → Secrets and variables → Actions):
 
@@ -84,6 +107,16 @@ Configure these repository secrets once (Settings → Secrets and variables → 
 - `ANDROID_KEY_PASSWORD`
 
 Local builds remain available as a backup and for quick checks.
+
+### Play Store materials
+
+- Privacy policy: `docs/privacy.html` (ready for GitHub Pages at
+  `https://avilbopalia.github.io/pulse-news-android/privacy.html`)
+- Data safety draft: `docs/data-safety.md`
+- Listing copy/category/contact: `store/listing.md`
+- Icon: `store/icon-512.png`; feature graphic: `store/feature-graphic-1024x500.png`
+- Preview coverage and optional device screenshot helper: `docs/screenshots-and-previews.md`
+- Owner-only Play Console steps: `docs/play-console-owner-actions.md`
 
 ## Scaling to hundreds of sources
 
@@ -105,9 +138,19 @@ Local builds remain available as a backup and for quick checks.
 ## Verify / test
 
 ```sh
-gradle :app:testDebugUnitTest   # parser, clustering, read-state and catalog tests
-gradle :app:lintDebug           # Android lint
+./gradlew :app:testDebugUnitTest          # JVM + Robolectric tests
+./gradlew :app:lintDebug                  # Android lint
+./gradlew :app:assembleDebugAndroidTest   # compile instrumentation tests
+./gradlew :app:connectedDebugAndroidTest  # UI tests on a connected device/emulator
 ```
+
+Unit coverage is consolidated into focused suites for the catalog/read state, feed parsing and
+article extraction/clustering, read statistics, settings persistence/malformed prefs, SQLite
+v1→v2→v3 migrations, refresh concurrency/watchlist notifications, UI feed/paging/swipe/gesture
+logic, reader queue payloads, diagnostics/URL safety, and theme/configuration previews
+(compact/default/tablet/RTL/dark/OLED/high text-scale). Instrumentation coverage exercises the
+main feed/search/mark-read flow, reader OLED/save flow, sources count/mutes, settings panels and
+theme application.
 
 The parser and extractor were also smoke-tested against live BBC, Al Jazeera, Hacker News and
 Lobsters feeds, plus a real BBC article (45 content blocks extracted). For the expanded catalog,

@@ -81,7 +81,8 @@ object NotificationPermission {
                 )
                 try {
                     activity.startActivity(intent)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Diagnostics.warn("Permissions", "notification settings screen unavailable", e)
                     Toast.makeText(activity, R.string.notifications_disabled, Toast.LENGTH_LONG).show()
                 }
             }

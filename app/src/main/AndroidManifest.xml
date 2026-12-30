@@ -23,7 +23,7 @@
         android:theme="@style/Theme.Pulse"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true"
-        tools:targetApi="33">
+        tools:targetApi="36">
 
         <activity
             android:name=".ui.MainActivity"
@@ -48,7 +48,8 @@
 
         <activity
             android:name=".ui.SettingsActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".job.RefreshJobService"

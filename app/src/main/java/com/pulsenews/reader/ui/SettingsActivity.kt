@@ -12,6 +12,7 @@ import com.pulsenews.reader.databinding.ActivitySettingsBinding
 import com.pulsenews.reader.ui.widgets.Panels
 import com.pulsenews.reader.util.NotificationPermission
 import com.pulsenews.reader.util.dp
+import com.pulsenews.reader.util.applyTopBarAndContentInsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,8 +24,13 @@ class SettingsActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupEdgeToEdge()
         binding.settingsBack.setOnClickListener { finish() }
         buildContent()
+    }
+
+    private fun setupEdgeToEdge() {
+        binding.root.applyTopBarAndContentInsets(binding.settingsBar, binding.settingsScroll, binding.settingsContent)
     }
 
     private fun addPanel(build: (LinearLayout) -> Unit) {

@@ -2,28 +2,35 @@ package com.pulsenews.reader.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.pulsenews.reader.util.todayKey
+import com.pulsenews.reader.util.Diagnostics
+import com.pulsenews.reader.util.todayDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.Executors
 
-/** User choices and triage state. Small choices use prefs; read history and bodies use SQLite. */
-class SettingsStore(context: Context, private val db: PulseDb) {
+/**
+ * User choices and triage state. Small choices use prefs; read history and bodies use SQLite.
+ * SQLite writes and larger JSON writes go through [PrefsPersistence] in order on one background
+ * thread; tiny scalar/set preference edits use [PrefsPersistence.applyPrefs] so SharedPreferences
+ * memory state and Android's QueuedWork flush stay immediate.
+ */
+class SettingsStore(context: Context, private val db: PulseStore) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
-    // JSON serialization and SQLite writes must not block the UI thread.
-    private val persistence = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "pulse-prefs").apply { isDaemon = true }
+    // IDs already counted in reading statistics (kept separate from read/triage state).
+    private val statCountedIds = LinkedHashSet<String>()
+
+    private fun enqueueWrite(block: () -> Unit) {
+        PrefsPersistence.execute(block)
     }
 
     init {
         // AI features were removed in 1.4.0; drop any leftover keys (incl. the encrypted API key).
-        prefs.edit()
-            .remove("ai_key").remove("ai_on").remove("ai_hot").remove("ai_model")
-            .remove("ai_calls").remove("ai_hot_cache")
-            .apply()
+        PrefsPersistence.applyPrefs(prefs) {
+            remove("ai_key").remove("ai_on").remove("ai_hot").remove("ai_model")
+                .remove("ai_calls").remove("ai_hot_cache")
+        }
     }
 
     val enabledSources = MutableStateFlow(loadEnabled())
@@ -62,10 +69,10 @@ class SettingsStore(context: Context, private val db: PulseDb) {
             (if (version < 5) NewsSources.ADDED_IN_V5 else emptySet())
         val result = migrated.filter { NewsSources.BY_ID.containsKey(it) }.toSet()
         if (version < 5 || stored == null) {
-            prefs.edit()
-                .putStringSet("enabled_sources", result)
-                .putInt("source_version", 5)
-                .apply()
+            PrefsPersistence.applyPrefs(prefs) {
+                putStringSet("enabled_sources", result)
+                    .putInt("source_version", 5)
+            }
         }
         return result
     }
@@ -77,13 +84,14 @@ class SettingsStore(context: Context, private val db: PulseDb) {
             buildList {
                 for (i in 0 until a.length()) add(a.optString(i))
             }.filter { it.isNotBlank() }.takeLast(cap)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Diagnostics.warn("Settings", "discarding malformed list for $key", e)
             emptyList()
         }
     }
 
     private fun putStringAsync(key: String, value: () -> String) {
-        persistence.execute {
+        enqueueWrite {
             prefs.edit().putString(key, value()).apply()
         }
     }
@@ -99,7 +107,8 @@ class SettingsStore(context: Context, private val db: PulseDb) {
             List(7) { i -> if (i < a.length()) a.optInt(i) else 0 }
         } ?: List(7) { 0 }
         ReadStats(o.optString("day"), o.optInt("count"), hist)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Diagnostics.warn("Settings", "discarding malformed read stats", e)
         ReadStats()
     }
 
@@ -107,11 +116,13 @@ class SettingsStore(context: Context, private val db: PulseDb) {
 
     /** Merges SQLite history with the legacy prefs history once, before the first feed render. */
     @Synchronized
-    fun hydrateReadIds(stored: Set<String>) {
+    fun hydrateReadIds(stored: Set<String>, statReadIds: Set<String> = emptySet()) {
         val current = readIds.value
         readIds.value = capReadHistory(stored + current)
+        statCountedIds.addAll(statReadIds)
+        capStatCountedIds()
         val missing = current - stored
-        persistence.execute {
+        enqueueWrite {
             if (missing.isNotEmpty()) db.saveReadIds(missing)
             prefs.edit().remove("read_ids").apply()
         }
@@ -119,7 +130,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
 
     private fun putReadIdsAsync(ids: Collection<String>) {
         val snapshot = ids.toList()
-        persistence.execute { db.saveReadIds(snapshot) }
+        enqueueWrite { db.saveReadIds(snapshot) }
     }
 
     private fun capReadHistory(ids: Set<String>): Set<String> =
@@ -142,7 +153,7 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         if (next == readIds.value) return
         readIds.value = next
         val snapshot = ids.toList()
-        persistence.execute { db.deleteReadIds(snapshot) }
+        enqueueWrite { db.deleteReadIds(snapshot) }
     }
 
     fun toggleRead(id: String): Boolean {
@@ -166,32 +177,46 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     @Synchronized
     fun clearRead() {
         readIds.value = emptySet()
-        persistence.execute {
+        enqueueWrite {
             db.clearReadIds()
             prefs.edit().remove("read_ids").apply()
         }
     }
 
-    /** Called when an article body has actually been read/loaded. */
+    /**
+     * Called when an article body has actually been read/loaded. Statistics use a separate
+     * counted-ID set so articles already marked read (swiped, auto-read or hydrated from an older
+     * install) still count once the first time their body is actually loaded.
+     */
     @Synchronized
-    fun recordArticleRead(id: String) {
-        if (readIds.value.contains(id)) return
+    fun recordArticleRead(id: String, now: Long = System.currentTimeMillis()) {
+        if (id.isBlank()) return
+        // Reading again after mark-unread/clear-read always re-marks the article read, while the
+        // separate statCountedIds set still prevents double-counting read statistics.
         markRead(id)
-        val today = todayKey()
-        val current = readStats.value
-        val sameDay = current.day == today
-        val next = if (sameDay) {
-            ReadStats(today, current.count + 1, current.hist.dropLast(1) + (current.hist.last() + 1))
-        } else {
-            ReadStats(today, 1, current.hist.drop(1) + 1)
-        }
+        if (!statCountedIds.add(id)) return
+        capStatCountedIds()
+        val next = ReadStatsCalc.record(readStats.value, todayDate(now))
         readStats.value = next
-        putStringAsync("read_stats") {
-            JSONObject().apply {
-                put("day", next.day)
-                put("count", next.count)
-                put("hist", JSONArray(next.hist))
-            }.toString()
+        val nextJson = JSONObject().apply {
+            put("day", next.day)
+            put("count", next.count)
+            put("hist", JSONArray(next.hist))
+        }.toString()
+        enqueueWrite {
+            db.saveStatReadId(id)
+            prefs.edit().putString("read_stats", nextJson).apply()
+        }
+    }
+
+    private fun capStatCountedIds() {
+        if (statCountedIds.size <= 20_000) return
+        val iterator = statCountedIds.iterator()
+        repeat(statCountedIds.size - 20_000) {
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            }
         }
     }
 
@@ -222,13 +247,21 @@ class SettingsStore(context: Context, private val db: PulseDb) {
         putStringAsync("saved") { StoryJson.listToJson(stories) }
     }
 
+    /** Waits for queued preference/SQLite writes; used by tests to assert durable state. */
+    internal fun flushWrites() {
+        PrefsPersistence.flush()
+    }
+
     // ---------- Sources / filters ----------
 
     @Synchronized
     fun setSourceEnabled(id: String, enabled: Boolean) {
         val next = if (enabled) enabledSources.value + id else enabledSources.value - id
-        enabledSources.value = next.filter { NewsSources.BY_ID.containsKey(it) }.toSet()
-        prefs.edit().putStringSet("enabled_sources", enabledSources.value).apply()
+        val snapshot = next.filter { NewsSources.BY_ID.containsKey(it) }.toSet()
+        enabledSources.value = snapshot
+        PrefsPersistence.applyPrefs(prefs) {
+            putStringSet("enabled_sources", snapshot)
+        }
     }
 
     @Synchronized
@@ -315,21 +348,21 @@ class SettingsStore(context: Context, private val db: PulseDb) {
     fun incArtFetches() {
         val next = artFetches.value + 1
         artFetches.value = next
-        prefs.edit().putInt("art_fetches", next).apply()
+        PrefsPersistence.applyPrefs(prefs) { putInt("art_fetches", next) }
     }
 
     private fun update(key: String, value: String, apply: (String) -> Unit) {
         apply(value)
-        prefs.edit().putString(key, value).apply()
+        PrefsPersistence.applyPrefs(prefs) { putString(key, value) }
     }
 
     private fun updateInt(key: String, value: Int, apply: (Int) -> Unit) {
         apply(value)
-        prefs.edit().putInt(key, value).apply()
+        PrefsPersistence.applyPrefs(prefs) { putInt(key, value) }
     }
 
     private fun updateBool(key: String, value: Boolean, apply: (Boolean) -> Unit) {
         apply(value)
-        prefs.edit().putBoolean(key, value).apply()
+        PrefsPersistence.applyPrefs(prefs) { putBoolean(key, value) }
     }
 }

@@ -4,23 +4,21 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.TransactionTooLargeException
-import android.view.ContextThemeWrapper
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -30,17 +28,17 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.appcompat.app.AlertDialog
 import com.google.android.material.R as MaterialR
-import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.pulsenews.reader.R
 import com.pulsenews.reader.data.NewsSources
 import com.pulsenews.reader.data.Story
 import com.pulsenews.reader.databinding.ActivityMainBinding
+import com.pulsenews.reader.util.Diagnostics
 import com.pulsenews.reader.util.colorAttr
 import com.pulsenews.reader.util.dp
+import com.pulsenews.reader.util.onSystemInsets
 import com.pulsenews.reader.util.timeAgo
 import kotlinx.coroutines.launch
 
@@ -49,7 +47,6 @@ class MainActivity : BaseActivity(), FeedListener {
     private val vm: MainViewModel by viewModels()
     private lateinit var adapter: FeedAdapter
     private var layoutMode = ""
-    private var chipsSignature = ""
     private var wasSearchOpen = false
     private var pendingApply = false
     private var manualRefreshPending = false
@@ -57,37 +54,27 @@ class MainActivity : BaseActivity(), FeedListener {
     private var scrollAfterCommit = false
     private val autoReadIds = LinkedHashSet<String>()
     private val autoReadTracker = AutoReadTracker()
-    private val pullUpTracker by lazy { PullUpMarkReadTracker(dp(64f).toFloat()) }
-    private var pullUpTracking = false
-    private var pullUpLastY = 0f
+    private val pullUpController by lazy {
+        FeedPullUpController(
+            thresholdPx = dp(64f).toFloat(),
+            onProgress = ::showPullMarkReadHint,
+            onMarkRemaining = ::markRemainingRead,
+        )
+    }
+    private val storyActionMenu by lazy { StoryActionMenu(this) }
     private var refreshAnimator: ObjectAnimator? = null
     private val accentColor by lazy { colorAttr(MaterialR.attr.colorPrimary) }
     private val mutedColor by lazy { colorAttr(MaterialR.attr.colorOnSurfaceVariant) }
     private val accentTint by lazy { ColorStateList.valueOf(accentColor) }
     private val mutedTint by lazy { ColorStateList.valueOf(mutedColor) }
-    private val chipStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-    private val chipBackgroundTint by lazy {
-        ColorStateList(
-            chipStates,
-            intArrayOf(
-                colorAttr(MaterialR.attr.colorPrimaryContainer),
-                colorAttr(MaterialR.attr.colorSurface),
-            ),
-        )
-    }
-    private val chipTextTint by lazy {
-        ColorStateList(
-            chipStates,
-            intArrayOf(
-                colorAttr(MaterialR.attr.colorOnPrimaryContainer),
-                colorAttr(MaterialR.attr.colorOnSurfaceVariant),
-            ),
-        )
-    }
-    private val chipStrokeTint by lazy {
-        ColorStateList(
-            chipStates,
-            intArrayOf(Color.TRANSPARENT, colorAttr(MaterialR.attr.colorOutlineVariant)),
+    private val chipController by lazy {
+        FeedChipController(
+            context = this,
+            scroll = binding.chipScroll,
+            container = binding.chipContainer,
+            onCategory = { vm.setCategory(it) },
+            onUnreadOnly = { vm.setUnreadOnly(it) },
+            onClearSourceFilter = { vm.clearSourceFilter() },
         )
     }
 
@@ -117,6 +104,7 @@ class MainActivity : BaseActivity(), FeedListener {
         attachAutoReadOnScroll()
         attachPullUpMarkRead()
         setupCategorySwipe()
+        setupEdgeToEdge()
         setupButtons()
         setupSearch()
         setupBackHandler()
@@ -136,7 +124,7 @@ class MainActivity : BaseActivity(), FeedListener {
     }
 
     override fun onPause() {
-        cancelPullUp()
+        pullUpController.cancel()
         flushAutoRead()
         refreshAnimator?.cancel()
         if (::binding.isInitialized) binding.btnRefresh.rotation = 0f
@@ -147,6 +135,51 @@ class MainActivity : BaseActivity(), FeedListener {
         refreshAnimator?.cancel()
         refreshAnimator = null
         super.onDestroy()
+    }
+
+    private fun setupEdgeToEdge() {
+        val topBar = binding.topBar
+        val topHeight = topBar.layoutParams.height
+        val topLeft = topBar.paddingLeft
+        val topTop = topBar.paddingTop
+        val topRight = topBar.paddingRight
+        val chipLeft = binding.chipScroll.paddingLeft
+        val chipRight = binding.chipScroll.paddingRight
+        val feedLeft = binding.feedList.paddingLeft
+        val feedRight = binding.feedList.paddingRight
+        val feedBottom = binding.feedList.paddingBottom
+        val hintBottom = (binding.pullMarkReadHint.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        binding.root.onSystemInsets { insets ->
+            val nextTopHeight = topHeight + insets.top
+            if (topBar.layoutParams.height != nextTopHeight) {
+                topBar.updateLayoutParams { height = nextTopHeight }
+            }
+            val nextTopLeft = topLeft + insets.left
+            val nextTopTop = topTop + insets.top
+            val nextTopRight = topRight + insets.right
+            if (topBar.paddingLeft != nextTopLeft || topBar.paddingTop != nextTopTop || topBar.paddingRight != nextTopRight) {
+                topBar.updatePadding(left = nextTopLeft, top = nextTopTop, right = nextTopRight)
+            }
+            val nextChipLeft = chipLeft + insets.left
+            val nextChipRight = chipRight + insets.right
+            if (binding.chipScroll.paddingLeft != nextChipLeft || binding.chipScroll.paddingRight != nextChipRight) {
+                binding.chipScroll.updatePadding(left = nextChipLeft, right = nextChipRight)
+            }
+            val nextFeedLeft = feedLeft + insets.left
+            val nextFeedRight = feedRight + insets.right
+            val nextFeedBottom = feedBottom + insets.bottomIncludingIme
+            if (binding.feedList.paddingLeft != nextFeedLeft || binding.feedList.paddingRight != nextFeedRight ||
+                binding.feedList.paddingBottom != nextFeedBottom
+            ) {
+                binding.feedList.updatePadding(left = nextFeedLeft, right = nextFeedRight, bottom = nextFeedBottom)
+            }
+            val nextHintBottom = hintBottom + insets.bottomIncludingIme
+            if ((binding.pullMarkReadHint.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != nextHintBottom) {
+                binding.pullMarkReadHint.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    bottomMargin = nextHintBottom
+                }
+            }
+        }
     }
 
     private fun setupCategorySwipe() {
@@ -216,7 +249,7 @@ class MainActivity : BaseActivity(), FeedListener {
         binding.savedBadge.visibility = if (state.savedCount > 0) View.VISIBLE else View.GONE
         binding.savedBadge.text = if (state.savedCount > 99) "99+" else state.savedCount.toString()
 
-        updateChips(state)
+        chipController.update(state)
         updateLayoutManager(state.layout)
         // Keep pull-to-refresh usable, but let the top bar own the visible status so a long
         // refresh never blocks the whole feed with a large spinner. The refresh icon and the
@@ -336,89 +369,6 @@ class MainActivity : BaseActivity(), FeedListener {
         }
     }
 
-    private fun updateChips(state: UiState) {
-        val signature = listOf(
-            state.category, state.categories.joinToString(","), state.srcFilter,
-            state.srcFilterName, state.unreadOnly, state.hasPriority,
-        ).joinToString("|")
-        if (signature == chipsSignature) return
-        chipsSignature = signature
-        val container = binding.chipContainer
-        container.removeAllViews()
-        var selectedChip: View? = null
-        fun addCategory(text: String, selected: Boolean, onClick: () -> Unit) {
-            val chip = categoryChip(text, selected, onClick)
-            if (selected) selectedChip = chip
-            container.addView(chip)
-        }
-        if (state.srcFilter.isNotEmpty()) {
-            container.addView(filterChip(state.srcFilterName.ifBlank { state.srcFilter }) {
-                vm.clearSourceFilter()
-            })
-        }
-        addCategory(getString(R.string.all), state.category == "all") {
-            vm.setCategory("all")
-        }
-        addCategory(getString(R.string.unread), state.category == "unread") {
-            vm.setCategory("unread")
-        }
-        if (state.category != "unread" && state.category != "saved") {
-            container.addView(categoryChip(getString(R.string.unread_only), state.unreadOnly) {
-                vm.setUnreadOnly(!state.unreadOnly)
-            })
-        }
-        if (state.hasPriority) {
-            addCategory(getString(R.string.prio_chip), state.category == "priority") {
-                vm.setCategory("priority")
-            }
-        }
-        state.categories.forEach { cat ->
-            addCategory(categoryLabel(this, cat), state.category == cat) {
-                vm.setCategory(cat)
-            }
-        }
-        selectedChip?.let { chip ->
-            container.post {
-                val target = (chip.left - (binding.chipScroll.width - chip.width) / 2)
-                    .coerceAtLeast(0)
-                binding.chipScroll.smoothScrollTo(target, 0)
-            }
-        }
-    }
-
-    private fun categoryChip(text: String, selected: Boolean, onClick: () -> Unit): Chip {
-        val chip = Chip(ContextThemeWrapper(this, R.style.Widget_Pulse_Chip))
-        chip.text = text
-        chip.isCheckable = true
-        chip.isChecked = selected
-        styleChip(chip)
-        chip.setOnClickListener { onClick() }
-        return chip
-    }
-
-    private fun filterChip(text: String, onClose: () -> Unit): Chip {
-        val chip = Chip(ContextThemeWrapper(this, R.style.Widget_Pulse_Chip))
-        chip.text = text
-        chip.isChecked = true
-        chip.isCloseIconVisible = true
-        styleChip(chip)
-        chip.setOnCloseIconClickListener { onClose() }
-        chip.setOnClickListener { onClose() }
-        return chip
-    }
-
-    private fun styleChip(chip: Chip) {
-        chip.chipBackgroundColor = chipBackgroundTint
-        chip.setTextColor(chipTextTint)
-        chip.chipStrokeColor = chipStrokeTint
-        chip.chipStrokeWidth = dp(1f).toFloat()
-        chip.isCheckedIconVisible = false
-        chip.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { marginEnd = dp(6f) }
-    }
-
     private fun updateLayoutManager(layout: Int) {
         val wide = resources.configuration.screenWidthDp > 600
         val grid = layout == 1 || (wide && layout != 2)
@@ -529,46 +479,19 @@ class MainActivity : BaseActivity(), FeedListener {
     /** Pulling up past the end of the feed marks every remaining unread story read. */
     private fun attachPullUpMarkRead() {
         binding.pullMarkReadHint.compoundDrawableTintList = accentTint
-        binding.feedList.touchObserver = { event -> handlePullUpTouch(event) }
-    }
-
-    private fun handlePullUpTouch(event: MotionEvent) {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                pullUpTracking = hasUnreadStories()
-                pullUpLastY = event.y
-                pullUpTracker.reset()
-                updatePullMarkReadHint()
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> cancelPullUp()
-            MotionEvent.ACTION_MOVE -> {
-                if (!pullUpTracking) return
-                if (event.pointerCount > 1) {
-                    cancelPullUp()
-                    return
-                }
-                val delta = pullUpLastY - event.y
-                pullUpLastY = event.y
-                val atBottom = !binding.feedList.canScrollVertically(1)
-                pullUpTracker.move(delta, atBottom && hasUnreadStories())
-                updatePullMarkReadHint()
-            }
-            MotionEvent.ACTION_UP -> {
-                val trigger = pullUpTracking && pullUpTracker.shouldTrigger(
-                    !binding.feedList.canScrollVertically(1) && hasUnreadStories()
-                )
-                cancelPullUp()
-                if (trigger) markRemainingRead()
-            }
-            MotionEvent.ACTION_CANCEL -> cancelPullUp()
+        binding.feedList.touchObserver = { event ->
+            pullUpController.onTouch(
+                event = event,
+                atBottom = !binding.feedList.canScrollVertically(1),
+                canMark = hasUnreadStories(),
+            )
         }
     }
 
     private fun hasUnreadStories(): Boolean = vm.ui.value.hasUnreadOnPage
 
-    private fun updatePullMarkReadHint() {
+    private fun showPullMarkReadHint(progress: Float, ready: Boolean) {
         if (!::binding.isInitialized) return
-        val progress = pullUpTracker.progress
         val hint = binding.pullMarkReadHint
         if (progress <= 0f) {
             hint.visibility = View.GONE
@@ -576,16 +499,10 @@ class MainActivity : BaseActivity(), FeedListener {
         }
         hint.visibility = View.VISIBLE
         hint.text = getString(
-            if (pullUpTracker.ready) R.string.release_mark_read else R.string.pull_mark_read
+            if (ready) R.string.release_mark_read else R.string.pull_mark_read
         )
         hint.alpha = 0.35f + 0.65f * progress
         hint.translationY = dp(12f) * (1f - progress)
-    }
-
-    private fun cancelPullUp() {
-        pullUpTracking = false
-        pullUpTracker.reset()
-        updatePullMarkReadHint()
     }
 
     private fun markRemainingRead() {
@@ -607,9 +524,10 @@ class MainActivity : BaseActivity(), FeedListener {
         val queue = if (current.any { it.id == story.id }) current else listOf(story) + current
         try {
             startActivity(ReaderActivity.createIntent(this, story, queue))
-        } catch (_: TransactionTooLargeException) {
+        } catch (e: TransactionTooLargeException) {
             // Belt and braces: the queue is in-memory now, but never let an oversized
             // payload keep the user from opening the story.
+            Diagnostics.warn("Feed", "story intent too large; opening single story", e)
             startActivity(ReaderActivity.createIntent(this, story, listOf(story)))
         }
     }
@@ -617,84 +535,18 @@ class MainActivity : BaseActivity(), FeedListener {
     override fun onLongPress(story: Story, anchor: View) {
         val saved = vm.ui.value.savedIds.contains(story.id)
         val source = NewsSources.BY_ID[story.srcId]
-        var dialog: AlertDialog? = null
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            minimumWidth = dp(280f)
-            setPadding(0, dp(8f), 0, dp(6f))
-        }
-        content.addView(TextView(this).apply {
-            text = story.src
-            textSize = 17f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colorAttr(MaterialR.attr.colorOnSurface))
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(20f), dp(8f), dp(20f), dp(6f))
-        })
-
-        fun addAction(
-            iconRes: Int,
-            label: String,
-            iconTint: Int = mutedColor,
-            action: () -> Unit,
-        ) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(20f), 0, dp(20f), 0)
-                isClickable = true
-                isFocusable = true
-                val out = android.util.TypedValue()
-                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                setBackgroundResource(out.resourceId)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(50f),
-                )
-                setOnClickListener {
-                    dialog?.dismiss()
-                    action()
-                }
-            }
-            row.addView(ImageView(this).apply {
-                setImageResource(iconRes)
-                setColorFilter(iconTint)
-                layoutParams = LinearLayout.LayoutParams(dp(22f), dp(22f))
-            })
-            row.addView(TextView(this).apply {
-                text = label
-                textSize = 15f
-                setTextColor(colorAttr(MaterialR.attr.colorOnSurface))
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { marginStart = dp(14f) }
-            })
-            content.addView(row)
-        }
-
-        addAction(
-            if (saved) R.drawable.ic_bookmark_off else R.drawable.ic_bookmark,
-            getString(if (saved) R.string.unsave_story else R.string.save_story),
-            if (saved) accentColor else mutedColor,
-        ) { onToggleSave(story) }
-        addAction(R.drawable.ic_source, getString(R.string.more_from, story.src)) {
-            vm.setSourceFilter(story.srcId, story.src)
-        }
-        addAction(R.drawable.ic_done_all, getString(R.string.mark_source_read)) {
-            markSourceRead(story)
-        }
-        if (source != null) {
-            addAction(R.drawable.ic_visibility_off, getString(R.string.disable_source, source.name)) {
-                disableSource(source.id, source.name)
-            }
-        }
-        addAction(R.drawable.ic_share, getString(R.string.share)) { onShare(story) }
-
-        dialog = MaterialAlertDialogBuilder(this)
-            .setView(content)
-            .show()
+        storyActionMenu.show(
+            story = story,
+            saved = saved,
+            source = source,
+            actions = StoryActionMenu.Actions(
+                onToggleSave = { onToggleSave(story) },
+                onFilterSource = { vm.setSourceFilter(story.srcId, story.src) },
+                onMarkSourceRead = { markSourceRead(story) },
+                onDisableSource = { source?.let { disableSource(it.id, it.name) } },
+                onShare = { onShare(story) },
+            ),
+        )
     }
 
     private fun markCurrentPageRead() {

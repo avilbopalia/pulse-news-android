@@ -1,5 +1,6 @@
 package com.pulsenews.reader.data
 
+import com.pulsenews.reader.util.Diagnostics
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -426,7 +427,8 @@ object StoryJson {
                     a.optJSONObject(i)?.let { add(fromJson(it)) }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Diagnostics.warn("Data", "discarding malformed saved stories", e)
             emptyList()
         }
     }

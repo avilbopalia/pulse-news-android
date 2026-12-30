@@ -1,5 +1,7 @@
 package com.pulsenews.reader.data
 
+import com.pulsenews.reader.util.Diagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -17,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Owns feed fetching, the offline cache and the stable snapshot shown in the list. */
 class Repository(
-    private val db: PulseDb,
+    private val db: PulseStore,
     private val settings: SettingsStore,
     private val network: Network,
     private val scope: CoroutineScope,
@@ -60,10 +62,10 @@ class Repository(
 
     suspend fun ensureLoaded() {
         if (loaded) return
-        val (feeds, storedReadIds) = withContext(Dispatchers.IO) {
-            db.loadFeeds() to db.loadReadIds()
+        val (feeds, storedReadIds, statReadIds) = withContext(Dispatchers.IO) {
+            Triple(db.loadFeeds(), db.loadReadIds(), db.loadStatReadIds())
         }
-        settings.hydrateReadIds(storedReadIds)
+        settings.hydrateReadIds(storedReadIds, statReadIds)
         synchronized(lock) {
             if (!loaded) {
                 cache = feeds
@@ -149,6 +151,9 @@ class Repository(
         } catch (t: Throwable) {
             synchronized(lock) { running = false }
             refreshing.value = false
+            if (t !is CancellationException) {
+                Diagnostics.warn("Refresh", "refresh worker failed", t)
+            }
             throw t
         }
     }
@@ -188,13 +193,14 @@ class Repository(
         }
         val deadline = if (forceAll) Long.MAX_VALUE else now + AUTO_REFRESH_BUDGET_MS
         val completed = AtomicInteger(0)
+        val failed = AtomicInteger(0)
         coroutineScope {
             val semaphore = Semaphore(6)
             sources.map { source ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
                         if (System.currentTimeMillis() > deadline) return@withPermit
-                        fetchSource(source, now)
+                        if (!fetchSource(source, now).health.ok) failed.incrementAndGet()
                         // First content appears after a few feeds instead of waiting for every
                         // outlet; subsequent refreshes still apply only at the end (or pending bar).
                         if (completed.incrementAndGet() >= 4 && !settled.value && snapshot.value.isEmpty()) {
@@ -203,6 +209,9 @@ class Repository(
                     }
                 }
             }.awaitAll()
+        }
+        if (failed.get() > 0) {
+            Diagnostics.warn("Refresh", "${failed.get()} feed(s) failed to refresh")
         }
         recompute(applySnapshot = manual || !settled.value)
         settled.value = true
@@ -258,6 +267,7 @@ class Repository(
                 )
             )
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             if (source.id.startsWith("custom")) {
                 try {
                     val fallback = fetchRss2Json(source, now)
@@ -271,14 +281,18 @@ class Repository(
                             )
                         )
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
+                    // Custom fallback failure is included in the single refresh failure summary.
                 }
             }
+            val safeError = Diagnostics.redact(e.message ?: "network error")
             val failure = FeedHealth(
                 sourceId = source.id,
                 ok = false,
                 code = if (code in 200..299) 0 else code,
-                error = (e.message ?: "network error").take(140),
+                error = safeError,
                 fetchedAt = now,
             )
             store(cached?.copy(health = failure) ?: CachedFeed(source.id, emptyList(), failure))

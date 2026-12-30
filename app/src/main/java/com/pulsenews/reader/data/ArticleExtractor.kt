@@ -1,9 +1,13 @@
 package com.pulsenews.reader.data
 
+import com.pulsenews.reader.util.Diagnostics
 import com.pulsenews.reader.util.cleanInlineText
 import com.pulsenews.reader.util.upgradeHttps
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.URLEncoder
 
@@ -30,10 +34,13 @@ class ArticleExtractor(private val network: Network) {
             if (response.successful && response.body.isNotBlank() &&
                 (response.contentType.contains("html", true) || response.body.trimStart().startsWith("<"))
             ) {
-                local = extractHtml(response.body, target)
+                local = withContext(Dispatchers.Default) { extractHtml(response.body, target) }
                 if (textLength(local.blocks) >= 350) return local
             }
-        } catch (_: Exception) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Diagnostics.warn("Extractor", "direct html fetch failed", e)
         }
 
         val selector = when {
@@ -51,18 +58,24 @@ class ArticleExtractor(private val network: Network) {
         try {
             val jina = network.get("https://r.jina.ai/$encoded", headers)
             if (jina.successful) {
-                val extracted = parseJina(jina.body)
+                val extracted = withContext(Dispatchers.Default) { parseJina(jina.body) }
                 if (textLength(extracted.blocks) >= 120) return extracted
             }
-        } catch (_: Exception) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Diagnostics.warn("Extractor", "extraction fallback failed", e)
         }
         try {
             val alternate = network.get("https://r.jina.ai/$encoded", mapOf("Accept" to "text/plain"))
             if (alternate.successful) {
-                val extracted = parseJina(alternate.body)
+                val extracted = withContext(Dispatchers.Default) { parseJina(alternate.body) }
                 if (textLength(extracted.blocks) >= 80) return extracted
             }
-        } catch (_: Exception) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Diagnostics.warn("Extractor", "extraction alternate fallback failed", e)
         }
         if (textLength(local.blocks) >= 60) return local
         throw IOException("article unavailable")

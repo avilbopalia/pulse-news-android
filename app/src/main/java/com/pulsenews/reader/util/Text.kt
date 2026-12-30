@@ -112,8 +112,10 @@ fun formatClock(time: Long): String {
     return clockFormat().format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 }
 
-fun todayKey(now: Long = System.currentTimeMillis()): String =
-    Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+fun todayDate(now: Long = System.currentTimeMillis()): LocalDate =
+    Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+
+fun todayKey(now: Long = System.currentTimeMillis()): String = todayDate(now).toString()
 
 fun hostOf(url: String): String {
     return try {

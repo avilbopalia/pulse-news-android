@@ -7,7 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-class Network {
+open class Network {
     data class HttpResult(
         val code: Int,
         val body: String,
@@ -28,7 +28,7 @@ class Network {
         .retryOnConnectionFailure(true)
         .build()
 
-    suspend fun get(
+    open suspend fun get(
         url: String,
         headers: Map<String, String> = emptyMap(),
         etag: String = "",

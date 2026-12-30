@@ -7,7 +7,10 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import com.pulsenews.reader.PulseApp
+import com.pulsenews.reader.util.Diagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -24,7 +27,12 @@ class RefreshJobService : JobService() {
         scope.launch {
             try {
                 withTimeout(180_000L) { app.graph.repository.refreshNow(manual = false) }
-            } catch (_: Exception) {
+            } catch (timeout: TimeoutCancellationException) {
+                Diagnostics.warn("Job", "background refresh timed out", timeout)
+            } catch (cancelled: CancellationException) {
+                // JobScheduler stopped the job or the service is shutting down.
+            } catch (e: Exception) {
+                Diagnostics.warn("Job", "background refresh failed", e)
             } finally {
                 jobFinished(params, false)
             }

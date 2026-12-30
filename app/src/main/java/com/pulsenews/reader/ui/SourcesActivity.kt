@@ -35,9 +35,9 @@ import com.pulsenews.reader.util.colorAttr
 import com.pulsenews.reader.util.dp
 import com.pulsenews.reader.util.formatClock
 import com.pulsenews.reader.util.isValidFeedUrl
+import com.pulsenews.reader.util.applyTopBarAndContentInsets
 import com.pulsenews.reader.util.tint
 import com.pulsenews.reader.util.todayKey
-import com.pulsenews.reader.util.withAlpha
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -45,26 +45,12 @@ import kotlinx.coroutines.launch
 class SourcesActivity : BaseActivity() {
     private lateinit var binding: ActivitySourcesBinding
 
-    private class SourceViews(
-        val source: NewsSource,
-        val name: TextView,
-        val host: TextView,
-        val dot: View,
-        val star: ImageButton,
-        val toggle: SwitchMaterial,
-    ) {
-        var lastEnabled: Boolean? = null
-        var lastHealthKey: String? = null
-        var lastPriority: Boolean? = null
-    }
-
-    private val sourceViews = mutableListOf<SourceViews>()
+    private val sourceRows = mutableListOf<SourceRowController>()
     private val sectionCounts = mutableMapOf<String, TextView>()
     private val categorySources: Map<String, List<NewsSource>> by lazy {
         NewsSources.ALL.groupBy { it.category }
     }
     private val updateRequests = Channel<Unit>(Channel.CONFLATED)
-    private var updating = false
     private var mutesSignature = ""
     private var watchesSignature = ""
     private var customSignature = ""
@@ -83,6 +69,7 @@ class SourcesActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySourcesBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupEdgeToEdge()
         binding.sourcesBack.setOnClickListener { finish() }
         binding.sourcesSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -99,6 +86,10 @@ class SourcesActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         updateRequests.trySend(Unit)
+    }
+
+    private fun setupEdgeToEdge() {
+        binding.root.applyTopBarAndContentInsets(binding.sourcesBar, binding.sourcesScroll, binding.sourcesContent)
     }
 
     private fun addPanel(build: (LinearLayout) -> Unit) {
@@ -219,55 +210,28 @@ class SourcesActivity : BaseActivity() {
                     addView(count)
                 }
                 content.addView(header)
-                sources.forEach { source -> content.addView(buildSourceRow(source)) }
+                sources.forEach { source ->
+                    val row = buildSourceRow(source)
+                    sourceRows += row
+                    content.addView(row.view)
+                }
             }
         }
     }
 
-    private fun buildSourceRow(source: NewsSource): View {
-        val dot = View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(8f), dp(8f)) }
-        val name = Panels.text(this, source.name, 14f)
-        val host = Panels.text(this, source.host, 12f, muted = true)
-        val star = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_star)
-            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
-            setBackgroundResource(android.R.attr.selectableItemBackgroundBorderless.let {
-                val tv = android.util.TypedValue()
-                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
-                tv.resourceId
-            })
-            contentDescription = getString(R.string.cd_priority)
-        }
-        val toggle = SwitchMaterial(this)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(6f), dp(4f), dp(6f))
-            addView(dot)
-            addView(LinearLayout(this@SourcesActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(8f), 0, dp(4f), 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(name)
-                addView(host)
-            })
-            addView(star)
-            addView(toggle)
-            setOnClickListener { toggle.toggle() }
-        }
-        star.setOnClickListener {
-            graph.settings.togglePriority(source.id)
-            graph.repository.reorder()
-        }
-        toggle.setOnCheckedChangeListener { _, checked ->
-            if (!updating) {
-                graph.settings.setSourceEnabled(source.id, checked)
+    private fun buildSourceRow(source: NewsSource): SourceRowController =
+        SourceRowController(
+            context = this,
+            source = source,
+            onToggleEnabled = { enabled ->
+                graph.settings.setSourceEnabled(source.id, enabled)
                 graph.repository.onSourcesChanged()
-            }
-        }
-        sourceViews.add(SourceViews(source, name, host, dot, star, toggle))
-        return row
-    }
+            },
+            onTogglePriority = {
+                graph.settings.togglePriority(source.id)
+                graph.repository.reorder()
+            },
+        )
 
     private fun buildReadActions() = addPanel { content ->
         val row = LinearLayout(this).apply {
@@ -318,116 +282,92 @@ class SourcesActivity : BaseActivity() {
 
     private fun doUpdateAll() {
         if (!::statsLine.isInitialized) return
-        updating = true
-        try {
-            val settings = graph.settings
-            val enabled = settings.enabledSources.value
-            val priority = settings.srcPrio.value
-            val health = graph.repository.health.value
-            val mutedColor = colorAttr(MaterialR.attr.colorOnSurfaceVariant)
-            val onSurface = colorAttr(MaterialR.attr.colorOnSurface)
-            val primary = colorAttr(MaterialR.attr.colorPrimary)
-            val errorColor = colorAttr(MaterialR.attr.colorError)
-            val okColor = colorAttr(R.attr.pulseMetaPoints)
-            val disabledDot = withAlpha(mutedColor, 70)
-            val starOff = withAlpha(onSurface, 80)
+        val settings = graph.settings
+        val enabled = settings.enabledSources.value
+        val priority = settings.srcPrio.value
+        val health = graph.repository.health.value
+        val mutedColor = colorAttr(MaterialR.attr.colorOnSurfaceVariant)
+        val onSurface = colorAttr(MaterialR.attr.colorOnSurface)
+        val primary = colorAttr(MaterialR.attr.colorPrimary)
+        val errorColor = colorAttr(MaterialR.attr.colorError)
+        val okColor = colorAttr(R.attr.pulseMetaPoints)
 
-            binding.sourcesCount.text = "${enabled.size}/${NewsSources.ALL.size}"
-            sourceViews.forEach { views ->
-                val isOn = enabled.contains(views.source.id)
-                val h = health[views.source.id]
-                val failed = isOn && h != null && !h.ok
-                val healthKey = "$isOn|${h?.ok}|${h?.code}|${h?.error}"
-                if (views.lastEnabled != isOn) {
-                    views.lastEnabled = isOn
-                    views.toggle.isChecked = isOn
-                    views.name.setTypeface(Typeface.DEFAULT, if (isOn) Typeface.BOLD else Typeface.NORMAL)
-                }
-                if (views.lastHealthKey != healthKey) {
-                    views.lastHealthKey = healthKey
-                    views.host.text = views.source.host + when {
-                        failed && h?.code != 0 -> " · HTTP ${h?.code}"
-                        failed -> " · " + (h?.error ?: "error")
-                        else -> ""
-                    }
-                    views.host.setTextColor(if (failed) errorColor else mutedColor)
-                    val dotColor = when {
-                        !isOn -> disabledDot
-                        h == null -> mutedColor
-                        h.ok -> okColor
-                        else -> errorColor
-                    }
-                    views.dot.background = circleDrawable(dotColor)
-                }
-                val isPriority = priority.contains(views.source.id)
-                if (views.lastPriority != isPriority) {
-                    views.lastPriority = isPriority
-                    views.star.tint(if (isPriority) primary else starOff)
-                }
-            }
-            sectionCounts.forEach { (cat, view) ->
-                val sources = categorySources[cat].orEmpty()
-                view.text = "${sources.count { enabled.contains(it.id) }}/${sources.size}"
-            }
+        binding.sourcesCount.text = "${enabled.size}/${NewsSources.ALL.size}"
+        val rowColors = SourceRowController.colors(
+            muted = mutedColor,
+            onSurface = onSurface,
+            primary = primary,
+            error = errorColor,
+            ok = okColor,
+        )
+        sourceRows.forEach { row ->
+            row.bind(
+                enabled = enabled.contains(row.source.id),
+                health = health[row.source.id],
+                priority = priority.contains(row.source.id),
+                colors = rowColors,
+            )
+        }
+        sectionCounts.forEach { (cat, view) ->
+            val sources = categorySources[cat].orEmpty()
+            view.text = "${sources.count { enabled.contains(it.id) }}/${sources.size}"
+        }
 
-            val mutes = settings.mutes.value
-            val newMutesSignature = mutes.joinToString("|")
-            if (newMutesSignature != mutesSignature) {
-                mutesSignature = newMutesSignature
-                rebuildChips(muteChips, mutes, "🔕") { settings.removeMute(it) }
-            }
-            val watches = settings.watches.value
-            val newWatchesSignature = watches.joinToString("|")
-            if (newWatchesSignature != watchesSignature) {
-                watchesSignature = newWatchesSignature
-                rebuildChips(watchChips, watches, "🔔") { settings.removeWatch(it) }
-            }
+        val mutes = settings.mutes.value
+        val newMutesSignature = mutes.joinToString("|")
+        if (newMutesSignature != mutesSignature) {
+            mutesSignature = newMutesSignature
+            rebuildChips(muteChips, mutes, "🔕") { settings.removeMute(it) }
+        }
+        val watches = settings.watches.value
+        val newWatchesSignature = watches.joinToString("|")
+        if (newWatchesSignature != watchesSignature) {
+            watchesSignature = newWatchesSignature
+            rebuildChips(watchChips, watches, "🔔") { settings.removeWatch(it) }
+        }
 
-            val custom = settings.customFeeds.value
-            val newCustomSignature = custom.joinToString("|")
-            if (newCustomSignature != customSignature) {
-                customSignature = newCustomSignature
-                customTitle.text = "${getString(R.string.custom_feeds)} (${custom.size}/3)"
-                customList.removeAllViews()
-                custom.forEach { url ->
-                    val row = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(4f), dp(2f), dp(4f), dp(2f))
-                        addView(Panels.text(this@SourcesActivity, url, 12f, muted = true).apply {
-                            maxLines = 1
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        })
-                        addView(ImageButton(this@SourcesActivity).apply {
-                            setImageResource(R.drawable.ic_close)
-                            tint(mutedColor)
-                            layoutParams = LinearLayout.LayoutParams(dp(36f), dp(36f))
-                            contentDescription = getString(R.string.cd_remove)
-                            setOnClickListener {
-                                graph.settings.removeCustomFeed(url)
-                                graph.repository.onSourcesChanged()
-                            }
-                        })
-                    }
-                    customList.addView(row)
+        val custom = settings.customFeeds.value
+        val newCustomSignature = custom.joinToString("|")
+        if (newCustomSignature != customSignature) {
+            customSignature = newCustomSignature
+            customTitle.text = "${getString(R.string.custom_feeds)} (${custom.size}/3)"
+            customList.removeAllViews()
+            custom.forEach { url ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4f), dp(2f), dp(4f), dp(2f))
+                    addView(Panels.text(this@SourcesActivity, url, 12f, muted = true).apply {
+                        maxLines = 1
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    addView(ImageButton(this@SourcesActivity).apply {
+                        setImageResource(R.drawable.ic_close)
+                        tint(mutedColor)
+                        layoutParams = LinearLayout.LayoutParams(dp(36f), dp(36f))
+                        contentDescription = getString(R.string.cd_remove)
+                        setOnClickListener {
+                            graph.settings.removeCustomFeed(url)
+                            graph.repository.onSourcesChanged()
+                        }
+                    })
                 }
+                customList.addView(row)
             }
+        }
 
-            val stories = graph.repository.snapshot.value.ifEmpty { graph.repository.live.value }
-            statsLine.text = "${stories.size} ${getString(R.string.news)} · " +
-                "${getString(R.string.updated)} ${formatClock(graph.repository.lastUpdated.value)} · " +
-                "${settings.artFetches.value} ${getString(R.string.reads)}"
-            val stats = settings.readStats.value
-            todayLine.text = getString(R.string.today_reads, if (stats.day == todayKey()) stats.count else 0)
-            chart.setValues(stats.hist)
-            val unreadOnly = settings.unreadOnly.value
-            if (lastUnreadOnly != unreadOnly) {
-                lastUnreadOnly = unreadOnly
-                unreadButton.setTextColor(if (unreadOnly) primary else mutedColor)
-                unreadButton.setTypeface(Typeface.DEFAULT, if (unreadOnly) Typeface.BOLD else Typeface.NORMAL)
-            }
-        } finally {
-            updating = false
+        val stories = graph.repository.snapshot.value.ifEmpty { graph.repository.live.value }
+        statsLine.text = "${stories.size} ${getString(R.string.news)} · " +
+            "${getString(R.string.updated)} ${formatClock(graph.repository.lastUpdated.value)} · " +
+            "${settings.artFetches.value} ${getString(R.string.reads)}"
+        val stats = settings.readStats.value
+        todayLine.text = getString(R.string.today_reads, if (stats.day == todayKey()) stats.count else 0)
+        chart.setValues(stats.hist)
+        val unreadOnly = settings.unreadOnly.value
+        if (lastUnreadOnly != unreadOnly) {
+            lastUnreadOnly = unreadOnly
+            unreadButton.setTextColor(if (unreadOnly) primary else mutedColor)
+            unreadButton.setTypeface(Typeface.DEFAULT, if (unreadOnly) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 

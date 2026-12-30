@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.pulsenews.reader.R
 import com.pulsenews.reader.data.Story
 import com.pulsenews.reader.ui.ReaderActivity
+import com.pulsenews.reader.util.Diagnostics
 
 class WatchlistNotifier(private val context: Context) {
 
@@ -55,7 +56,8 @@ class WatchlistNotifier(private val context: Context) {
                 .build()
             try {
                 manager.notify(story.id.hashCode(), notification)
-            } catch (_: SecurityException) {
+            } catch (e: SecurityException) {
+                Diagnostics.warn("Notifications", "watchlist notification rejected", e)
             }
         }
     }

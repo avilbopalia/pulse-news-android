@@ -9,62 +9,23 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val DB_NAME = "pulse.db"
-private const val DB_VERSION = 2
 private const val MAX_CACHED_ARTICLES = 40
 private const val MAX_READ_STORIES = 20_000
-private const val READ_STORIES_DDL = """
-    CREATE TABLE read_stories (
-        id TEXT PRIMARY KEY,
-        read_at INTEGER NOT NULL
-    )
-"""
 
 /** Offline store: feeds, parsed stories, read history, article bodies and highlights. */
-class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DbSchema.VERSION), PulseStore {
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE feed_cache (
-                source_id TEXT PRIMARY KEY,
-                fetched_at INTEGER NOT NULL DEFAULT 0,
-                ok INTEGER NOT NULL DEFAULT 0,
-                code INTEGER NOT NULL DEFAULT 0,
-                error TEXT NOT NULL DEFAULT '',
-                etag TEXT NOT NULL DEFAULT '',
-                last_modified TEXT NOT NULL DEFAULT '',
-                raw TEXT NOT NULL DEFAULT '',
-                stories_json TEXT NOT NULL DEFAULT ''
-            )""".trimIndent()
-        )
-        db.execSQL(
-            """CREATE TABLE articles (
-                id TEXT PRIMARY KEY,
-                url TEXT NOT NULL,
-                title TEXT NOT NULL,
-                blocks_json TEXT NOT NULL,
-                fetched_at INTEGER NOT NULL
-            )""".trimIndent()
-        )
-        db.execSQL(
-            """CREATE TABLE highlights (
-                article_id TEXT NOT NULL,
-                block_idx INTEGER NOT NULL,
-                text TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT '',
-                created_at INTEGER NOT NULL,
-                PRIMARY KEY (article_id, block_idx)
-            )""".trimIndent()
-        )
-        db.execSQL(READ_STORIES_DDL)
+        DbSchema.create(db::execSQL)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) db.execSQL(READ_STORIES_DDL)
+        DbSchema.migrate(db::execSQL, oldVersion)
     }
 
     // ---------- Feeds ----------
 
-    fun loadFeeds(): Map<String, CachedFeed> {
+    override fun loadFeeds(): Map<String, CachedFeed> {
         val out = LinkedHashMap<String, CachedFeed>()
         readableDatabase.query("feed_cache", null, null, null, null, null, null).use { c ->
             while (c.moveToNext()) {
@@ -88,7 +49,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         return out
     }
 
-    fun saveFeed(feed: CachedFeed) {
+    override fun saveFeed(feed: CachedFeed) {
         val v = ContentValues().apply {
             put("source_id", feed.sourceId)
             put("fetched_at", feed.health.fetchedAt)
@@ -103,7 +64,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         writableDatabase.insertWithOnConflict("feed_cache", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun updateHealth(health: FeedHealth) {
+    override fun updateHealth(health: FeedHealth) {
         val v = ContentValues().apply {
             put("fetched_at", health.fetchedAt)
             put("ok", if (health.ok) 1 else 0)
@@ -115,7 +76,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
 
     // ---------- Read history ----------
 
-    fun loadReadIds(): Set<String> {
+    override fun loadReadIds(): Set<String> {
         val newestFirst = ArrayList<String>()
         readableDatabase.query(
             "read_stories", arrayOf("id"), null, null, null, null,
@@ -127,7 +88,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         return LinkedHashSet(newestFirst.asReversed())
     }
 
-    fun saveReadIds(ids: Collection<String>) {
+    override fun saveReadIds(ids: Collection<String>) {
         if (ids.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
@@ -159,7 +120,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         }
     }
 
-    fun deleteReadIds(ids: Collection<String>) {
+    override fun deleteReadIds(ids: Collection<String>) {
         if (ids.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
@@ -171,13 +132,50 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         }
     }
 
-    fun clearReadIds() {
+    override fun clearReadIds() {
         writableDatabase.delete("read_stories", null, null)
+    }
+
+    // ---------- Article-read statistics ----------
+
+    /** IDs already counted in reading statistics, separate from the read/triage state. */
+    override fun loadStatReadIds(): Set<String> {
+        val newestFirst = ArrayList<String>()
+        readableDatabase.query(
+            "article_stat_reads", arrayOf("id"), null, null, null, null,
+            "read_at DESC, id DESC", MAX_READ_STORIES.toString(),
+        ).use { c ->
+            while (c.moveToNext()) newestFirst.add(c.getString(0))
+        }
+        return LinkedHashSet(newestFirst.asReversed())
+    }
+
+    override fun saveStatReadId(id: String) {
+        if (id.isBlank()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val values = ContentValues().apply {
+                put("id", id)
+                put("read_at", System.currentTimeMillis())
+            }
+            db.insertWithOnConflict("article_stat_reads", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            val count = DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM article_stat_reads", null)
+            if (count > MAX_READ_STORIES) {
+                db.execSQL(
+                    "DELETE FROM article_stat_reads WHERE id NOT IN " +
+                        "(SELECT id FROM article_stat_reads ORDER BY read_at DESC, id DESC LIMIT $MAX_READ_STORIES)"
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     // ---------- Articles ----------
 
-    fun getArticle(id: String): CachedArticle? {
+    override fun getArticle(id: String): CachedArticle? {
         readableDatabase.query(
             "articles", arrayOf("id", "url", "title", "blocks_json", "fetched_at"),
             "id = ?", arrayOf(id), null, null, null
@@ -193,7 +191,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         }
     }
 
-    fun putArticle(article: CachedArticle, keep: Set<String> = emptySet()) {
+    override fun putArticle(article: CachedArticle, keep: Set<String>) {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -219,13 +217,13 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         }
     }
 
-    fun clearArticles() {
+    override fun clearArticles() {
         writableDatabase.delete("articles", null, null)
     }
 
     // ---------- Highlights ----------
 
-    fun getHighlights(articleId: String): Map<Int, Highlight> {
+    override fun getHighlights(articleId: String): Map<Int, Highlight> {
         val out = LinkedHashMap<Int, Highlight>()
         readableDatabase.query(
             "highlights", arrayOf("article_id", "block_idx", "text", "note", "created_at"),
@@ -239,7 +237,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         return out
     }
 
-    fun putHighlight(h: Highlight) {
+    override fun putHighlight(h: Highlight) {
         val v = ContentValues().apply {
             put("article_id", h.articleId)
             put("block_idx", h.blockIndex)
@@ -250,7 +248,7 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         writableDatabase.insertWithOnConflict("highlights", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun deleteHighlight(articleId: String, blockIndex: Int) {
+    override fun deleteHighlight(articleId: String, blockIndex: Int) {
         writableDatabase.delete(
             "highlights", "article_id = ? AND block_idx = ?",
             arrayOf(articleId, blockIndex.toString())
@@ -288,7 +286,8 @@ class PulseDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
                         )
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                com.pulsenews.reader.util.Diagnostics.warn("Database", "discarding malformed article blocks", e)
                 emptyList()
             }
         }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -18,6 +19,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.google.android.material.R as MaterialR
@@ -34,11 +37,13 @@ import com.pulsenews.reader.data.Story
 import com.pulsenews.reader.data.StoryJson
 import com.pulsenews.reader.databinding.ActivityReaderBinding
 import com.pulsenews.reader.databinding.BottomSheetReaderBinding
+import com.pulsenews.reader.util.Diagnostics
 import com.pulsenews.reader.util.colorAttr
 import com.pulsenews.reader.util.dp
 import com.pulsenews.reader.util.ellipsize
 import com.pulsenews.reader.util.hostOf
 import com.pulsenews.reader.util.isWebUrl
+import com.pulsenews.reader.util.onSystemInsets
 import com.pulsenews.reader.util.readerTypeface
 import com.pulsenews.reader.util.roundedDrawable
 import com.pulsenews.reader.util.timeAgo
@@ -68,6 +73,9 @@ class ReaderActivity : BaseActivity() {
     private var readerBg = 0
     private var readerFg = 0
     private var readerMuted = 0
+    private var insetLeft = 0
+    private var insetRight = 0
+    private var insetBottom = 0
     private val einkBroInstalled by lazy { checkEinkBro() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +86,8 @@ class ReaderActivity : BaseActivity() {
         val storyJson = intent.getStringExtra(EXTRA_STORY)
         val parsedStory = try {
             storyJson?.let { StoryJson.fromJson(org.json.JSONObject(it)) }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Diagnostics.warn("Reader", "discarding malformed story intent", e)
             null
         }
         story = parsedStory ?: run { finish(); return }
@@ -88,9 +97,49 @@ class ReaderActivity : BaseActivity() {
                 candidate.cluster.any { it.id == story.id }
         }.coerceAtLeast(0)
 
+        setupEdgeToEdge()
         applyReaderTheme()
         setupBar()
         renderStory()
+    }
+
+    private fun setupEdgeToEdge() {
+        val topBar = binding.readerBar
+        val topHeight = topBar.layoutParams.height
+        val topLeft = topBar.paddingLeft
+        val topTop = topBar.paddingTop
+        val topRight = topBar.paddingRight
+        binding.readerRoot.onSystemInsets { insets ->
+            insetLeft = insets.left
+            insetRight = insets.right
+            insetBottom = insets.bottomIncludingIme
+            val nextTopHeight = topHeight + insets.top
+            if (topBar.layoutParams.height != nextTopHeight) {
+                topBar.updateLayoutParams { height = nextTopHeight }
+            }
+            val nextLeft = topLeft + insets.left
+            val nextTop = topTop + insets.top
+            val nextRight = topRight + insets.right
+            if (topBar.paddingLeft != nextLeft || topBar.paddingTop != nextTop || topBar.paddingRight != nextRight) {
+                topBar.updatePadding(left = nextLeft, top = nextTop, right = nextRight)
+            }
+            applyReaderContentPadding()
+        }
+    }
+
+    private fun applyReaderContentPadding() {
+        if (!::binding.isInitialized) return
+        val horizontal = max(0, (resources.displayMetrics.widthPixels - dp(680f)) / 2)
+        val left = horizontal + dp(16f) + insetLeft
+        val top = dp(8f)
+        val right = horizontal + dp(16f) + insetRight
+        val bottom = dp(32f) + insetBottom
+        val content = binding.readerContent
+        if (content.paddingLeft != left || content.paddingTop != top ||
+            content.paddingRight != right || content.paddingBottom != bottom
+        ) {
+            content.setPadding(left, top, right, bottom)
+        }
     }
 
     private fun setupBar() {
@@ -135,8 +184,12 @@ class ReaderActivity : BaseActivity() {
             it.tint(withAlpha(readerFg, 220))
         }
         updateSaveButton()
-        window.statusBarColor = readerBg
-        window.navigationBarColor = readerBg
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = readerBg
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = readerBg
+        }
         val light = Color.red(readerBg) * 0.299 + Color.green(readerBg) * 0.587 +
             Color.blue(readerBg) * 0.114 > 150
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -144,8 +197,7 @@ class ReaderActivity : BaseActivity() {
             isAppearanceLightNavigationBars = light
         }
 
-        val horizontal = max(0, (resources.displayMetrics.widthPixels - dp(680f)) / 2)
-        binding.readerContent.setPadding(horizontal + dp(16f), dp(8f), horizontal + dp(16f), dp(32f))
+        applyReaderContentPadding()
         binding.readerTitle.typeface = readerTypeface(graph.settings.readerFont.value)
         binding.readerTitle.textSize = bodySize() + 5f
     }
@@ -295,7 +347,8 @@ class ReaderActivity : BaseActivity() {
                 showArticle(fresh)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Diagnostics.warn("Reader", "article load failed", e)
                 showFailure()
             }
         }
@@ -530,10 +583,12 @@ class ReaderActivity : BaseActivity() {
             } else {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             }
-        } catch (_: Exception) {
+        } catch (first: Exception) {
+            Diagnostics.warn("Reader", "external link open failed, retrying browser", first)
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: Exception) {
+            } catch (second: Exception) {
+                Diagnostics.warn("Reader", "external link open failed", second)
                 Toast.makeText(this, url, Toast.LENGTH_LONG).show()
             }
         }

@@ -13,10 +13,16 @@ class PulseApp : Application() {
         super.onCreate()
         graph = AppGraph(this)
         applyNightMode(graph.settings.appTheme.value)
-        graph.start()
+        // Unit/instrumentation tests drive the graph explicitly so background HTTP/database
+        // work does not leak across Robolectric or device UI tests.
+        if (!skipGraphStart && System.getProperty("pulse.test") != "true") graph.start()
     }
 
     companion object {
+        /** Set by [com.pulsenews.reader.test.PulseTestRunner] before the app is created. */
+        @Volatile
+        var skipGraphStart: Boolean = false
+
         fun applyNightMode(theme: String) {
             AppCompatDelegate.setDefaultNightMode(
                 when (theme) {

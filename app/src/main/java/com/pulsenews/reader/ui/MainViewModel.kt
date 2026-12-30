@@ -9,6 +9,7 @@ import com.pulsenews.reader.data.NewsSources
 import com.pulsenews.reader.data.Story
 import com.pulsenews.reader.data.isRead
 import com.pulsenews.reader.data.readIdentityIds
+import com.pulsenews.reader.util.Diagnostics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -84,8 +85,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     doRecompute()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     // Keep the worker alive so one bad state cannot freeze the feed.
+                    Diagnostics.warn("ViewModel", "feed recompute failed", e)
                 }
             }
         }

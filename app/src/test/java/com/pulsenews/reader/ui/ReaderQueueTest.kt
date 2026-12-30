@@ -7,10 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Regression guard for the story-open crash: the reading queue used to be serialized into
- * the launch Intent, and once paginated windows grew past ~200 stories the payload exceeded
- * the Binder limit (TransactionTooLargeException on every tap). The queue now lives in
- * memory; only the single clicked story travels in the Intent.
+ * The queue lives in memory; only one story travels in the launch Intent. This prevents the
+ * Binder TransactionTooLargeException that used to happen on large paginated queues.
  */
 class ReaderQueueTest {
     private fun story(
@@ -29,27 +27,16 @@ class ReaderQueueTest {
     )
 
     @Test
-    fun resolveQueueUsesPendingQueueContainingTheStory() {
+    fun resolvesPendingQueueByStoryOrClusterMemberAndFallsBackToSingleStory() {
         val a = story("a")
         val b = story("b")
-        assertEquals(listOf(a, b), ReaderActivity.resolveQueue(a, listOf(a, b)))
-    }
-
-    @Test
-    fun resolveQueueFallsBackToSingleStoryWhenPendingMisses() {
-        val a = story("a")
-        assertEquals(listOf(a), ReaderActivity.resolveQueue(a, listOf(story("x"))))
-        assertEquals(listOf(a), ReaderActivity.resolveQueue(a, emptyList()))
-    }
-
-    @Test
-    fun resolveQueueMatchesClusterMembers() {
         val member = story("member")
         val representative = story("rep", cluster = listOf(member))
-        assertEquals(
-            listOf(representative),
-            ReaderActivity.resolveQueue(member, listOf(representative)),
-        )
+
+        assertEquals(listOf(a, b), ReaderActivity.resolveQueue(a, listOf(a, b)))
+        assertEquals(listOf(representative), ReaderActivity.resolveQueue(member, listOf(representative)))
+        assertEquals(listOf(a), ReaderActivity.resolveQueue(a, listOf(story("x"))))
+        assertEquals(listOf(a), ReaderActivity.resolveQueue(a, emptyList()))
     }
 
     @Test

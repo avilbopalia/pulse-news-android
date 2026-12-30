@@ -25,6 +25,7 @@
         <item name="android:colorBackground">@color/brand_background</item>
         <item name="colorOnBackground">@color/brand_on_background</item>
         <item name="android:windowBackground">@color/brand_background</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
         <item name="android:statusBarColor">@color/brand_background</item>
         <item name="android:navigationBarColor">@color/brand_background</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">@bool/light_status_bar</item>
@@ -60,6 +61,7 @@
         <item name="android:colorBackground">@color/oled_background</item>
         <item name="colorOnBackground">@color/brand_on_background</item>
         <item name="android:windowBackground">@color/oled_background</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
         <item name="android:statusBarColor">@color/oled_background</item>
         <item name="android:navigationBarColor">@color/oled_background</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
@@ -93,6 +95,7 @@
         <item name="android:colorBackground">@color/flexoki_background</item>
         <item name="colorOnBackground">@color/flexoki_on_background</item>
         <item name="android:windowBackground">@color/flexoki_background</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
         <item name="android:statusBarColor">@color/flexoki_background</item>
         <item name="android:navigationBarColor">@color/flexoki_background</item>
         <item name="android:windowLightStatusBar">true</item>
