@@ -24,8 +24,8 @@ android {
         applicationId 'com.pulsenews.reader'
         minSdk 26
         targetSdk targetSdkVersion
-        versionCode 23
-        versionName '1.4.10'
+        versionCode 24
+        versionName '1.4.11'
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner 'com.pulsenews.reader.test.PulseTestRunner'
     }
