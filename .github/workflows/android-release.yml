@@ -245,21 +245,25 @@ jobs:
 
           # Validate bundle archive, required base module entries, and JAR signature.
           unzip -t "$AAB_NAME" >/dev/null
-          BUNDLE_ENTRIES=$(unzip -Z1 "$AAB_NAME")
+          # Read from a file rather than piping into grep -q: under pipefail, grep exiting early
+          # can SIGPIPE a large entry listing and turn a valid match into failure 141.
+          BUNDLE_LIST=$(mktemp)
+          trap 'rm -f "$BUNDLE_LIST"' EXIT
+          unzip -Z1 "$AAB_NAME" > "$BUNDLE_LIST"
           for required in \
             "base/manifest/AndroidManifest.xml" \
             "base/resources.pb"; do
-            if ! printf '%s\n' "$BUNDLE_ENTRIES" | grep -Fqx "$required"; then
+            if ! grep -Fqx "$required" "$BUNDLE_LIST"; then
               echo "::error::AAB is missing required entry: $required"
               exit 1
             fi
           done
-          if ! printf '%s\n' "$BUNDLE_ENTRIES" | grep -Eq '^base/dex/.*\.dex$'; then
+          if ! grep -Eq '^base/dex/.*\.dex$' "$BUNDLE_LIST"; then
             echo "::error::AAB is missing base DEX code"
             exit 1
           fi
           # jarsigner -verify alone exits 0 on an unsigned archive, so require a signature block.
-          if ! printf '%s\n' "$BUNDLE_ENTRIES" | grep -Eq '^META-INF/.+\.(RSA|DSA|EC)$'; then
+          if ! grep -Eiq '^META-INF/.+\.(RSA|DSA|EC)$' "$BUNDLE_LIST"; then
             echo "::error::AAB has no JAR signature block"
             exit 1
           fi
