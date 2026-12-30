@@ -33,11 +33,18 @@ class CatalogAndReadStateTest {
         assertTrue(added.all { it in NewsSources.BY_ID })
         assertTrue(NewsSources.OPTIONAL_IN_V3.all { it in NewsSources.BY_ID })
         assertTrue(NewsSources.OPTIONAL_IN_V5.all { it in NewsSources.BY_ID })
+        assertTrue(NewsSources.OPTIONAL_IN_V6.all { it in NewsSources.BY_ID })
+        assertEquals(49, NewsSources.OPTIONAL_IN_V6.size)
         assertTrue(NewsSources.DEFAULT_ENABLED.containsAll(added))
         assertTrue(NewsSources.DEFAULT_ENABLED.intersect(NewsSources.OPTIONAL_IN_V3).isEmpty())
         assertTrue(NewsSources.DEFAULT_ENABLED.intersect(NewsSources.OPTIONAL_IN_V5).isEmpty())
         assertTrue(NewsSources.OPTIONAL_IN_V3.intersect(NewsSources.OPTIONAL_IN_V5).isEmpty())
         assertTrue(NewsSources.ADDED_IN_V5.intersect(NewsSources.OPTIONAL_IN_V5).isEmpty())
+        assertTrue(NewsSources.OPTIONAL_IN_V6.all { NewsSources.BY_ID.getValue(it).shelfLifeDays > 2 })
+        assertTrue(NewsSources.OPTIONAL_IN_V6.all { NewsSources.BY_ID.getValue(it).maxItems <= 15 })
+        assertTrue(NewsSources.DEFAULT_ENABLED.intersect(NewsSources.OPTIONAL_IN_V6).isEmpty())
+        assertTrue(NewsSources.OPTIONAL_IN_V3.intersect(NewsSources.OPTIONAL_IN_V6).isEmpty())
+        assertTrue(NewsSources.OPTIONAL_IN_V5.intersect(NewsSources.OPTIONAL_IN_V6).isEmpty())
         assertTrue(NewsSources.ADDED_IN_V3.intersect(NewsSources.OPTIONAL_IN_V3).isEmpty())
     }
 
@@ -61,6 +68,28 @@ class CatalogAndReadStateTest {
         assertTrue(newRepresentative.isRead(readIds))
         assertFalse(newRepresentative.isRead(emptySet()))
         assertFalse(story("outlet-c").isRead(setOf("outlet-a", "outlet-b")))
+    }
+
+    @Test
+    fun longFormSourcesKeepResearchStoriesWithinShelfLifeWithoutExpandingNewsWindow() {
+        val now = 1_800_000_000_000L
+        fun item(id: String, srcId: String, ageDays: Int) = Story(
+            id = id,
+            title = "Insight $id",
+            url = "https://example.com/$id",
+            src = srcId,
+            srcId = srcId,
+            cat = "world",
+            time = now - (ageDays * 86_400_000L).toLong(),
+        )
+        val input = listOf(
+            item("fresh-news", "bbc", 0),
+            item("five-day-news", "bbc", 5),
+            item("two-week-research", "owid", 15),
+            item("forty-day-research", "owid", 40),
+        )
+        val result = Clustering.cluster(input, isPriority = { false }, now = now).map { it.id }.toSet()
+        assertEquals(setOf("fresh-news", "two-week-research"), result)
     }
 
     @Test

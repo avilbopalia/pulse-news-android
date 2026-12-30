@@ -1,6 +1,6 @@
 # Pulse News (Android)
 
-Native Kotlin/Android version of the Pulse news reader: 173 direct RSS/JSON outlets across
+Native Kotlin/Android version of the Pulse news reader: 222 direct RSS/Atom/JSON outlets across
 world, India, Gujarat, tech, AI + computer science, economy, environment, auto + EV, personal
 finance, health, business and science, plus opt-in entertainment, design and lifestyle feeds.
 Includes image-rich world, Indian, AI, climate, health, business, science and food/design/culture
@@ -24,10 +24,14 @@ alerts. Gaming and sports feeds are intentionally excluded.
   next-story navigation, text size S/M/L, sans/serif/mono, auto/paper/OLED themes, EinkBro support.
 - **Highlights**: long-press any paragraph to highlight it and attach a note; notes persist in
   SQLite and can be copied to the clipboard.
-- **Sources**: 173 validated outlets with 103 enabled by default; 67 additional directory feeds
-  are opt-in (plus 3 world feeds kept off until selected) to preserve a bounded default refresh load. Per-feed health and HTTP status, priority
-  outlets, muted keywords (dim or hide), watchlist keywords with notifications, up to 3 custom
-  HTTPS feeds (direct fetch + rss2json fallback), OPML export, reading statistics with a chart.
+- **Sources**: 222 validated feeds in the catalog with 103 enabled by default. Opt-in collections
+  preserve a bounded default refresh load: 67 directory/entertainment/design/lifestyle feeds and
+  49 long-form data, research and investigative publications (Our World in Data, ProPublica, ICIJ,
+  Epoch AI, Musings on Markets, Fraunhofer Battery Update, Knowable, Data For India, Sandesh Opinion,
+  Divya Bhaskar Original and more), plus 3 world feeds kept off until selected. Slow research feeds
+  have per-source shelf lives so weekly/monthly reports do not vanish after 48 hours. Per-feed
+  health and HTTP status, priority outlets, muted keywords, watchlist alerts, up to 3 custom HTTPS
+  feeds, OPML export, and reading statistics with a chart.
 - **Background**: offline feed cache, conditional GET (ETag/Last-Modified), hourly persisted
   JobScheduler refresh, watchlist notifications, light/dark/system/pure-black app themes.
 
@@ -40,7 +44,7 @@ app/src/main/java/com/pulsenews/reader/
   AppGraph.kt / PulseApp.kt        dependency graph, app startup, night mode
   data/
     Models.kt                      Story, sources, article/highlight models, JSON
-    NewsSources (in Models.kt)     173 outlet definitions, core/opt-in defaults + categories
+    NewsSources (in Models.kt)     222 source definitions, core/opt-in sets + shelf life
     FeedParser.kt                  RSS 2.0 / RDF / Atom, HN Algolia, Lobsters, rss2json
     Clustering.kt                  hot score, 48h window, dedupe + clustering
     Network.kt                     OkHttp, conditional GET, JSON POST

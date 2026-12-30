@@ -18,16 +18,23 @@
 ## Short description (80 characters max)
 
 ```
-Clustered news from 173 sources, offline reader, no tracking.
+News, data reports and deep research from 222 sources. Offline.
 ```
 
 ## Full description
 
 ```
-Pulse News is a fast, private, offline-first news reader. Follow 173 direct RSS and JSON sources
+Pulse News is a fast, private, offline-first news reader. Follow 222 direct RSS, Atom and JSON sources
 across world news, India, Gujarat, tech, AI and computer science, economy, environment, auto and
 EV, personal finance, health, business and science — with optional entertainment, design, and
 lifestyle feeds. Sports and gaming feeds are intentionally excluded.
+
+DEEP REPORTS, DATA AND ESSAYS
+- Opt in to 49 long-form research and data publications, including Our World in Data, ProPublica,
+  ICIJ, Bellingcat, The Pudding, Epoch AI, Musings on Markets, Fraunhofer Battery Update, Knowable,
+  Aeon, Works in Progress, KFF Research, Data For India, Sandesh Opinion and Divya Bhaskar Original.
+- Analysis sources use longer story shelf lives so weekly and monthly reports do not disappear from
+  the feed after 48 hours.
 
 ONE CLEAN FEED
 - Stories from different outlets are clustered together so you can see coverage at a glance.
@@ -64,7 +71,7 @@ https://github.com/avilbopalia/pulse-news-android
 | Asset | Path | Spec |
 |---|---|---|
 | App icon | `store/icon-512.png` | 512 × 512 PNG, rendered from the adaptive vector |
-| Feature graphic | `store/feature-graphic-1024x500.png` | 1024 × 500 PNG |
+| Feature graphic | `store/feature-graphic-1024x500.png` (editable source: `store/feature-graphic-source.svg`) | 1024 × 500 PNG |
 | Privacy policy | `docs/privacy.html` | GitHub Pages page |
 | Data safety draft | `docs/data-safety.md` | Console answers and endpoint notes |
 | Preview coverage | `app/src/test/.../ConfigurationPreviewTest.kt` | compact/default/tablet/RTL/dark/OLED/high text scale |

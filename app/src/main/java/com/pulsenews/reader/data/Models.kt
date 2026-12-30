@@ -16,6 +16,8 @@ data class NewsSource(
     val kind: FeedKind = FeedKind.RSS,
     val weightDenominator: Int = 40,
     val maxItems: Int = 25,
+    /** Days a story stays eligible for clustering; slow analysis/research feeds use longer shelves. */
+    val shelfLifeDays: Int = 2,
 )
 
 object NewsSources {
@@ -207,6 +209,68 @@ object NewsSources {
         NewsSource("justonecookbook", "Just One Cookbook", "justonecookbook.com", "lifestyle", "https://www.justonecookbook.com/feed/"),
         NewsSource("thewoksoflife", "The Woks of Life", "thewoksoflife.com", "lifestyle", "https://thewoksoflife.com/feed/"),
         NewsSource("eater", "Eater", "eater.com", "lifestyle", "https://www.eater.com/rss/index.xml"),
+        // Opt-in longform, research and data sources (world)
+        NewsSource("owid", "Our World in Data", "ourworldindata.org", "world", "https://ourworldindata.org/feed", weightDenominator = 12, maxItems = 10, shelfLifeDays = 30),
+        NewsSource("propublica", "ProPublica", "propublica.org", "world", "https://feeds.propublica.org/propublica/main", weightDenominator = 16, maxItems = 15, shelfLifeDays = 7),
+        NewsSource("icij", "ICIJ Investigations", "icij.org", "world", "https://www.icij.org/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 21),
+        NewsSource("bellingcat", "Bellingcat", "bellingcat.com", "world", "https://www.bellingcat.com/feed/", weightDenominator = 8, maxItems = 8, shelfLifeDays = 30),
+        NewsSource("guardianlongread", "Guardian Long Read", "theguardian.com", "world", "https://www.theguardian.com/news/series/the-long-read/rss", weightDenominator = 10, maxItems = 10, shelfLifeDays = 14),
+        NewsSource("pudding", "The Pudding", "pudding.cool", "world", "https://pudding.cool/rss.xml", weightDenominator = 6, maxItems = 6, shelfLifeDays = 60),
+        NewsSource("noema", "Noema Magazine", "noemamag.com", "world", "https://www.noemamag.com/feed/", weightDenominator = 8, maxItems = 8, shelfLifeDays = 30),
+        NewsSource("convglobal", "The Conversation Global", "theconversation.com", "world", "https://theconversation.com/global/articles.atom", weightDenominator = 12, maxItems = 12, shelfLifeDays = 7),
+        // Opt-in longform, research and data sources (india)
+        NewsSource("dataforindia", "Data For India", "dataforindia.com", "india", "https://dataforindia.com/rss/", weightDenominator = 8, maxItems = 10, shelfLifeDays = 14),
+        NewsSource("frontline", "Frontline Magazine", "frontline.thehindu.com", "india", "https://frontline.thehindu.com/feeder/default.rss", weightDenominator = 12, maxItems = 12, shelfLifeDays = 3),
+        // Opt-in longform, research and data sources (gujarat)
+        NewsSource("sandeshopinion", "Sandesh Opinion", "sandesh.com", "gujarat", "https://sandesh.com/rss/opinion.xml", weightDenominator = 10, maxItems = 12, shelfLifeDays = 4),
+        NewsSource("dboriginal", "Divya Bhaskar Original", "divyabhaskar.co.in", "gujarat", "https://divyabhaskar.co.in/rss-v1--category-11879.xml", weightDenominator = 10, maxItems = 12, shelfLifeDays = 5),
+        // Opt-in longform, research and data sources (tech)
+        NewsSource("restofworld", "Rest of World", "restofworld.org", "tech", "https://restofworld.org/feed/latest", weightDenominator = 12, maxItems = 10, shelfLifeDays = 5),
+        NewsSource("themarkup", "The Markup", "themarkup.org", "tech", "https://themarkup.org/feeds/rss.xml", weightDenominator = 8, maxItems = 8, shelfLifeDays = 30),
+        NewsSource("krebs", "Krebs on Security", "krebsonsecurity.com", "tech", "https://krebsonsecurity.com/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 10),
+        NewsSource("eff", "EFF Deeplinks", "eff.org", "tech", "https://www.eff.org/rss/updates.xml", weightDenominator = 10, maxItems = 10, shelfLifeDays = 7),
+        NewsSource("convtech", "The Conversation Tech", "theconversation.com", "tech", "https://theconversation.com/global/technology/articles.atom", weightDenominator = 10, maxItems = 12, shelfLifeDays = 7),
+        // Opt-in longform, research and data sources (ai)
+        NewsSource("epochai", "Epoch AI", "epoch.ai", "ai", "https://epoch.ai/atom.xml", weightDenominator = 8, maxItems = 10, shelfLifeDays = 30),
+        NewsSource("bair", "Berkeley AI Research Blog", "bair.berkeley.edu", "ai", "https://bair.berkeley.edu/blog/feed.xml", weightDenominator = 8, maxItems = 10, shelfLifeDays = 30),
+        NewsSource("interconnects", "Interconnects", "interconnects.ai", "ai", "https://www.interconnects.ai/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 21),
+        NewsSource("raschka", "Ahead of AI (Raschka)", "magazine.sebastianraschka.com", "ai", "https://magazine.sebastianraschka.com/feed", weightDenominator = 8, maxItems = 10, shelfLifeDays = 30),
+        // Opt-in longform, research and data sources (economy)
+        NewsSource("noahpinion", "Noahpinion", "noahpinion.substack.com", "economy", "https://noahpinion.substack.com/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 14),
+        NewsSource("construction", "Construction Physics", "constructionphysics.substack.com", "economy", "https://constructionphysics.substack.com/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 21),
+        NewsSource("sahm", "Stay-At-Home Macro", "stayathomemacro.substack.com", "economy", "https://stayathomemacro.substack.com/feed", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        // Opt-in longform, research and data sources (finance)
+        NewsSource("damodaran", "Musings on Markets", "aswathdamodaran.blogspot.com", "finance", "https://aswathdamodaran.blogspot.com/feeds/posts/default", weightDenominator = 8, maxItems = 12, shelfLifeDays = 45),
+        NewsSource("bankunder", "Bank Underground", "bankunderground.co.uk", "finance", "https://bankunderground.co.uk/feed/", weightDenominator = 8, maxItems = 10, shelfLifeDays = 30),
+        NewsSource("libertyfed", "Liberty Street Economics", "libertystreeteconomics.newyorkfed.org", "finance", "https://libertystreeteconomics.newyorkfed.org/feed/", weightDenominator = 10, maxItems = 12, shelfLifeDays = 30),
+        NewsSource("ofdollars", "Of Dollars and Data", "ofdollarsanddata.com", "finance", "https://ofdollarsanddata.com/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 14),
+        // Opt-in longform, research and data sources (environment)
+        NewsSource("yale360", "Yale Environment 360", "e360.yale.edu", "environment", "https://e360.yale.edu/feed.xml", weightDenominator = 12, maxItems = 12, shelfLifeDays = 10),
+        NewsSource("canary", "Canary Media", "canarymedia.com", "environment", "https://www.canarymedia.com/rss", weightDenominator = 12, maxItems = 12, shelfLifeDays = 7),
+        NewsSource("grist", "Grist", "grist.org", "environment", "https://grist.org/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 14),
+        NewsSource("carbontracker", "Carbon Tracker", "carbontracker.org", "environment", "https://carbontracker.org/feed/", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        NewsSource("hannahritchie", "By the Numbers (Ritchie)", "hannahritchie.substack.com", "environment", "https://hannahritchie.substack.com/feed", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        // Opt-in longform, research and data sources (auto)
+        NewsSource("fraunhoferbat", "Fraunhofer Battery Update", "isi.fraunhofer.de", "auto", "https://www.isi.fraunhofer.de/en/rss/batterie-update.rss", weightDenominator = 8, maxItems = 8, shelfLifeDays = 45),
+        NewsSource("bnefinsights", "BloombergNEF Insights", "about.bnef.com", "auto", "https://about.bnef.com/insights/feed/", weightDenominator = 8, maxItems = 10, shelfLifeDays = 30),
+        NewsSource("intercalation", "Intercalation Station", "intercalationstation.substack.com", "auto", "https://intercalationstation.substack.com/feed", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        NewsSource("autopian", "The Autopian", "theautopian.com", "auto", "https://www.theautopian.com/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 5),
+        // Opt-in longform, research and data sources (health)
+        NewsSource("kffresearch", "KFF Research", "kff.org", "health", "https://www.kff.org/feed/", weightDenominator = 10, maxItems = 12, shelfLifeDays = 21),
+        NewsSource("sbm", "Science-Based Medicine", "sciencebasedmedicine.org", "health", "https://sciencebasedmedicine.org/feed/", weightDenominator = 10, maxItems = 12, shelfLifeDays = 10),
+        // Opt-in longform, research and data sources (science)
+        NewsSource("knowable", "Knowable Magazine", "knowablemagazine.org", "science", "https://knowablemagazine.org/rss", weightDenominator = 10, maxItems = 12, shelfLifeDays = 30),
+        NewsSource("nautilus", "Nautilus", "nautil.us", "science", "https://nautil.us/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 7),
+        NewsSource("aeon", "Aeon Essays", "aeon.co", "science", "https://aeon.co/feed", weightDenominator = 10, maxItems = 12, shelfLifeDays = 14),
+        NewsSource("wiprogress", "Works in Progress", "worksinprogress.substack.com", "science", "https://worksinprogress.substack.com/feed", weightDenominator = 10, maxItems = 12, shelfLifeDays = 14),
+        NewsSource("asimov", "Asimov Press", "asimov.press", "science", "https://www.asimov.press/feed", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        NewsSource("asterisk", "Asterisk Magazine", "asteriskmag.com", "science", "https://asteriskmag.com/feed", weightDenominator = 6, maxItems = 8, shelfLifeDays = 45),
+        NewsSource("undark", "Undark Magazine", "undark.org", "science", "https://undark.org/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 7),
+        // Opt-in longform, research and data sources (design)
+        NewsSource("marginalian", "The Marginalian", "themarginalian.org", "design", "https://www.themarginalian.org/feed/", weightDenominator = 10, maxItems = 10, shelfLifeDays = 7),
+        NewsSource("core77", "Core77", "core77.com", "design", "https://www.core77.com/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 7),
+        // Opt-in longform, research and data sources (lifestyle)
+        NewsSource("psyche", "Psyche Magazine", "psyche.co", "lifestyle", "https://psyche.co/feed", weightDenominator = 10, maxItems = 10, shelfLifeDays = 14),
     )
 
     val BY_ID: Map<String, NewsSource> = ALL.associateBy { it.id }
@@ -264,10 +328,23 @@ object NewsSources {
         "101cookbooks", "justonecookbook", "thewoksoflife", "eater",
     )
 
+    /** Long-form data, research and investigative publications; opt-in with extended shelf life. */
+    val OPTIONAL_IN_V6: Set<String> = setOf(
+        "owid", "propublica", "icij", "bellingcat", "guardianlongread", "pudding",
+        "noema", "convglobal", "dataforindia", "frontline", "sandeshopinion", "dboriginal",
+        "restofworld", "themarkup", "krebs", "eff", "convtech", "epochai",
+        "bair", "interconnects", "raschka", "noahpinion", "construction", "sahm",
+        "damodaran", "bankunder", "libertyfed", "ofdollars", "yale360", "canary",
+        "grist", "carbontracker", "hannahritchie", "fraunhoferbat", "bnefinsights", "intercalation",
+        "autopian", "kffresearch", "sbm", "knowable", "nautilus", "aeon",
+        "wiprogress", "asimov", "asterisk", "undark", "marginalian", "core77",
+        "psyche"
+    )
+
     val DEFAULT_ENABLED: Set<String> = ALL.map { it.id }
         .filterNot {
             it == "time" || it == "scmp" || it == "globalnews" ||
-                it in OPTIONAL_IN_V3 || it in OPTIONAL_IN_V5
+                it in OPTIONAL_IN_V3 || it in OPTIONAL_IN_V5 || it in OPTIONAL_IN_V6
         }.toSet()
     val CATEGORY_ORDER: List<String> = listOf(
         "world", "india", "gujarat", "tech", "ai", "economy", "environment", "auto",
