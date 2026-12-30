@@ -22,7 +22,9 @@ class FeedChipController(
     private val onUnreadOnly: (Boolean) -> Unit,
     private val onClearSourceFilter: () -> Unit,
 ) {
-    private var signature = ""
+    private var structureSignature = ""
+    private var lastSelectedCategoryKey: String? = null
+    private var unreadOnlyValue = false
     private val chipStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
     private val backgroundTint by lazy {
         ColorStateList(
@@ -49,45 +51,103 @@ class FeedChipController(
         )
     }
 
+    private data class ChipSpec(
+        val key: String,
+        val text: String,
+        val checked: Boolean,
+        val closable: Boolean = false,
+        val onClick: () -> Unit,
+    )
+
     fun update(state: UiState) {
-        val nextSignature = listOf(
-            state.category, state.categories.joinToString(","), state.srcFilter,
-            state.srcFilterName, state.unreadOnly, state.hasPriority,
-        ).joinToString("|")
-        if (nextSignature == signature) return
-        signature = nextSignature
-        container.removeAllViews()
-        var selectedChip: View? = null
-        fun addCategory(text: String, selected: Boolean, onClick: () -> Unit) {
-            val chip = categoryChip(text, selected, onClick)
-            if (selected) selectedChip = chip
-            container.addView(chip)
+        unreadOnlyValue = state.unreadOnly
+        val specs = buildSpecs(state)
+        val nextStructure = specs.joinToString("|") { it.key }
+        val selectedCategoryKey = "cat:${state.category}"
+        val selectionChanged = selectedCategoryKey != lastSelectedCategoryKey
+        val structureChanged = nextStructure != structureSignature
+        val previousScrollX = scroll.scrollX
+        val hadStructure = structureSignature.isNotEmpty()
+
+        if (structureChanged) {
+            container.removeAllViews()
+            specs.forEach { spec ->
+                container.addView(createChip(spec).apply { tag = spec.key })
+            }
+            structureSignature = nextStructure
+            scroll.post {
+                scroll.scrollTo(previousScrollX, 0)
+                if (selectionChanged || !hadStructure) {
+                    revealIfNeeded(selectedCategoryKey, animate = hadStructure)
+                }
+            }
+        } else {
+            specs.forEachIndexed { index, spec ->
+                val chip = container.getChildAt(index) as? Chip ?: return@forEachIndexed
+                if (chip.text.toString() != spec.text) chip.text = spec.text
+                if (chip.isChecked != spec.checked) chip.isChecked = spec.checked
+            }
+            if (selectionChanged) {
+                scroll.post { revealIfNeeded(selectedCategoryKey, animate = true) }
+            }
         }
+        lastSelectedCategoryKey = selectedCategoryKey
+    }
+
+    private fun buildSpecs(state: UiState): List<ChipSpec> = buildList {
         if (state.srcFilter.isNotEmpty()) {
-            container.addView(filterChip(state.srcFilterName.ifBlank { state.srcFilter }) {
-                onClearSourceFilter()
-            })
+            add(
+                ChipSpec(
+                    key = "filter",
+                    text = state.srcFilterName.ifBlank { state.srcFilter },
+                    checked = true,
+                    onClick = onClearSourceFilter,
+                    closable = true,
+                )
+            )
         }
-        addCategory(context.getString(R.string.all), state.category == "all") { onCategory("all") }
-        addCategory(context.getString(R.string.unread), state.category == "unread") { onCategory("unread") }
+        fun category(key: String, label: Int, selected: Boolean) {
+            add(ChipSpec(key = "cat:$key", text = context.getString(label), checked = selected, onClick = { onCategory(key) }))
+        }
+        category("all", R.string.all, state.category == "all")
+        category("unread", R.string.unread, state.category == "unread")
         if (state.category != "unread" && state.category != "saved") {
-            container.addView(categoryChip(context.getString(R.string.unread_only), state.unreadOnly) {
-                onUnreadOnly(!state.unreadOnly)
-            })
+            add(
+                ChipSpec(
+                    key = "unreadOnly",
+                    text = context.getString(R.string.unread_only),
+                    checked = state.unreadOnly,
+                    onClick = { onUnreadOnly(!unreadOnlyValue) },
+                )
+            )
         }
-        if (state.hasPriority) {
-            addCategory(context.getString(R.string.prio_chip), state.category == "priority") {
-                onCategory("priority")
-            }
-        }
+        if (state.hasPriority) category("priority", R.string.prio_chip, state.category == "priority")
         state.categories.forEach { cat ->
-            addCategory(categoryLabel(context, cat), state.category == cat) { onCategory(cat) }
+            val label = categoryLabel(context, cat)
+            add(ChipSpec(key = "cat:$cat", text = label, checked = state.category == cat, onClick = { onCategory(cat) }))
         }
-        selectedChip?.let { chip ->
-            container.post {
-                val target = (chip.left - (scroll.width - chip.width) / 2).coerceAtLeast(0)
-                scroll.smoothScrollTo(target, 0)
-            }
+    }
+
+    private fun createChip(spec: ChipSpec): Chip =
+        if (spec.closable) filterChip(spec.text, spec.onClick) else categoryChip(spec.text, spec.checked, spec.onClick)
+
+    private fun revealIfNeeded(key: String, animate: Boolean) {
+        val chip = (0 until container.childCount)
+            .map { container.getChildAt(it) }
+            .filterIsInstance<Chip>()
+            .firstOrNull { it.tag == key } ?: return
+        val padding = context.dp(8f)
+        val viewLeft = scroll.scrollX
+        val viewRight = viewLeft + scroll.width
+        val left = chip.left - padding
+        val right = chip.right + padding
+        val target = when {
+            left < viewLeft -> left.coerceAtLeast(0)
+            right > viewRight -> (right - scroll.width).coerceAtLeast(0)
+            else -> viewLeft
+        }
+        if (target != viewLeft) {
+            if (animate) scroll.smoothScrollTo(target, 0) else scroll.scrollTo(target, 0)
         }
     }
 

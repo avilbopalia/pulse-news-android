@@ -84,4 +84,18 @@ class CategorySwipeLayout @JvmOverloads constructor(
         tracking = false
         swiping = false
     }
+
+    companion object {
+        /**
+         * Horizontal drags inside the chip strip belong to HorizontalScrollView so it can fling
+         * freely. Page-to-page category swipes start on the top action bar or narrow screen edges.
+         */
+        fun canStartPageSwipe(
+            x: Float,
+            y: Float,
+            rootWidth: Int,
+            edgePx: Int,
+            chipStripTop: Float,
+        ): Boolean = x <= edgePx || x >= rootWidth - edgePx || y < chipStripTop
+    }
 }

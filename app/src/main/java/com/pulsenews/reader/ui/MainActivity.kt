@@ -186,7 +186,13 @@ class MainActivity : BaseActivity(), FeedListener {
         val edge = dp(20f)
         binding.categorySwipeLayout.canStartSwipe = { x, y ->
             val root = binding.categorySwipeLayout
-            x <= edge || x >= root.width - edge || y <= binding.chipScroll.bottom
+            CategorySwipeLayout.canStartPageSwipe(
+                x = x,
+                y = y,
+                rootWidth = root.width,
+                edgePx = edge,
+                chipStripTop = binding.chipScroll.top.toFloat(),
+            )
         }
         binding.categorySwipeLayout.onSwipe = { direction -> vm.swipeCategory(direction) }
     }
