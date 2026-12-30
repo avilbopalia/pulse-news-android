@@ -73,6 +73,11 @@ android {
             includeAndroidResources = true
             all {
                 it.systemProperty 'pulse.test', 'true'
+                // Robolectric's built-in fetcher bypasses Gradle retries/caching and can fail on
+                // Maven Central rate limits mid-test. Use a Gradle-resolved offline SDK jar dir.
+                it.systemProperty 'robolectric.offline', 'true'
+                it.systemProperty 'robolectric.dependency.dir',
+                    layout.buildDirectory.dir('robolectric-deps').get().asFile.absolutePath
             }
         }
     }
@@ -111,6 +116,26 @@ dependencies {
     androidTestImplementation libs.androidx.test.rules
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
+}
+
+configurations {
+    robolectricOffline {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    robolectricOffline 'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7'
+}
+
+def prepareRobolectricOffline = tasks.register('prepareRobolectricOffline', Copy) {
+    from(configurations.robolectricOffline)
+    into(layout.buildDirectory.dir('robolectric-deps'))
+}
+
+tasks.matching { it.name.startsWith('test') && it.name.endsWith('UnitTest') }.configureEach {
+    dependsOn(prepareRobolectricOffline)
 }
 
 dependencyLocking {
