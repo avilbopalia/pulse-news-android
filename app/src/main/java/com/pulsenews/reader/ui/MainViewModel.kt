@@ -359,6 +359,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recompute()
     }
 
+    /**
+     * Marks every remaining unread story in the current filtered feed read (including pages not
+     * loaded yet) plus any supplied pending IDs; returns all newly added IDs for undo.
+     */
+    fun markAllVisibleRead(extraIds: Collection<String> = emptyList()): List<String> {
+        val read = settings.readIds.value
+        val ids = (extraIds + pageStories.flatMap { it.readIdentityIds() })
+            .distinct()
+            .filter { it.isNotBlank() && it !in read }
+        if (ids.isEmpty()) return emptyList()
+        settings.markAllRead(ids)
+        recompute()
+        return ids
+    }
+
     /** Marks every loaded story from one outlet read; returns the newly added read IDs for undo. */
     fun markSourceRead(sourceId: String, sourceName: String): List<String> {
         val read = settings.readIds.value

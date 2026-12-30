@@ -148,7 +148,10 @@
     <string name="swipe_right_read">swipe right to mark read, left to save</string>
     <string name="auto_read_scroll">mark read as you scroll</string>
     <string name="reading">reading</string>
-    <string name="auto_read_scroll_hint">Stories that scroll completely off the top are marked read when scrolling stops. Runs only while you scroll; no background work.</string>
+    <string name="auto_read_scroll_hint">Stories that scroll completely off the top are marked read when scrolling stops. Pull up at the end of the list to mark the rest read. Runs only while you scroll; no background work.</string>
+    <string name="pull_mark_read">pull up to mark all read</string>
+    <string name="release_mark_read">release to mark all read</string>
+    <string name="marked_remaining_read">all remaining stories marked read</string>
 
     <!-- Reader -->
     <string name="loading_article">loading article…</string>

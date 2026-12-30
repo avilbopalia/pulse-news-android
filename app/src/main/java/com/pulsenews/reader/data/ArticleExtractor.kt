@@ -39,6 +39,7 @@ class ArticleExtractor(private val network: Network) {
         val selector = when {
             target.contains("thehindu.com") -> ".articlebodycontent"
             target.contains("sandesh.com") -> ".story"
+            target.contains("hindustantimes.com") -> ".listElements"
             else -> "article, main"
         }
         val headers = mutableMapOf(
@@ -84,12 +85,14 @@ class ArticleExtractor(private val network: Network) {
         doc.select(
             "script,style,noscript,nav,aside,header,footer,form,iframe,button,svg," +
                 ".comments,.comment,.share,.sharedaddy,.related,.newsletter,.subscribe," +
-                ".advertisement,.ads,.social,.navigation,.breadcrumb,.tags"
+                ".advertisement,.ads,.social,.navigation,.breadcrumb,.tags," +
+                ".aboutAuthorSlider,.aboutAuthorSliderCard,.about-author,.author-bio,.author-box"
         ).remove()
 
         val selectors = when {
             baseUrl.contains("thehindu.com") -> listOf(".articlebodycontent", "article", "main")
             baseUrl.contains("sandesh.com") -> listOf(".story", "article", "main")
+            baseUrl.contains("hindustantimes.com") -> listOf(".listElements", ".detailPage.mainStory", "main")
             else -> listOf(
                 "[itemprop=articleBody]", "article", "main", ".article-body", ".story-body",
                 ".post-content", ".entry-content", ".article-content", ".story", "#content", ".content",
@@ -130,24 +133,26 @@ class ArticleExtractor(private val network: Network) {
             textBlocks++
         }
 
-        fun addImage(element: Element, caption: String = "") {
+        fun resolveSrcSetUrl(srcset: String): String {
+            val candidate = srcset.split(',').lastOrNull()?.trim()?.split(' ')?.firstOrNull().orEmpty()
+            if (candidate.isBlank()) return ""
+            return try {
+                java.net.URI(baseUrl).resolve(candidate).toString()
+            } catch (_: Exception) {
+                candidate
+            }
+        }
+
+        fun addImage(element: Element, caption: String = "", preferredUrl: String = "") {
             if (images >= 12) return
             if (element.attr("width") == "1" || element.attr("height") == "1") return
-            var url = element.absUrl("src")
+            var url = preferredUrl
+            if (url.isBlank()) url = element.absUrl("src")
             if (url.isBlank()) url = element.absUrl("data-src")
             if (url.isBlank()) url = element.absUrl("data-lazy-src")
             if (url.isBlank()) {
                 val srcset = element.attr("srcset")
-                if (srcset.isNotBlank()) {
-                    val candidate = srcset.split(',').lastOrNull()?.trim()?.split(' ')?.firstOrNull().orEmpty()
-                    if (candidate.isNotBlank()) {
-                        url = try {
-                            java.net.URI(baseUrl).resolve(candidate).toString()
-                        } catch (_: Exception) {
-                            candidate
-                        }
-                    }
-                }
+                if (srcset.isNotBlank()) url = resolveSrcSetUrl(srcset)
             }
             val clean = sanitizeImageUrl(url)
             if (clean.isBlank() || !seen.add("img$clean")) return
@@ -176,7 +181,13 @@ class ArticleExtractor(private val network: Network) {
                 "pre" -> addText(element.wholeText(), ArticleBlockType.CODE)
                 "figure" -> {
                     val img = element.select("img").firstOrNull()
-                    if (img != null) addImage(img, element.select("figcaption").text())
+                    if (img != null) {
+                        val sourceUrl = element.select("picture > source[srcset]").firstNotNullOfOrNull { source ->
+                            if (source.attr("type").contains("avif", ignoreCase = true)) null
+                            else sanitizeImageUrl(resolveSrcSetUrl(source.attr("srcset"))).takeIf { it.isNotBlank() }
+                        }.orEmpty()
+                        addImage(img, element.select("figcaption").text(), preferredUrl = sourceUrl)
+                    }
                 }
                 "img" -> {
                     if (element.parents().none { it.tagName().equals("figure", true) }) addImage(element)

@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.TransactionTooLargeException
 import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
@@ -56,6 +57,9 @@ class MainActivity : BaseActivity(), FeedListener {
     private var scrollAfterCommit = false
     private val autoReadIds = LinkedHashSet<String>()
     private val autoReadTracker = AutoReadTracker()
+    private val pullUpTracker by lazy { PullUpMarkReadTracker(dp(64f).toFloat()) }
+    private var pullUpTracking = false
+    private var pullUpLastY = 0f
     private var refreshAnimator: ObjectAnimator? = null
     private val accentColor by lazy { colorAttr(MaterialR.attr.colorPrimary) }
     private val mutedColor by lazy { colorAttr(MaterialR.attr.colorOnSurfaceVariant) }
@@ -111,6 +115,7 @@ class MainActivity : BaseActivity(), FeedListener {
         }
         attachSwipeActions()
         attachAutoReadOnScroll()
+        attachPullUpMarkRead()
         setupButtons()
         setupSearch()
         setupBackHandler()
@@ -130,6 +135,7 @@ class MainActivity : BaseActivity(), FeedListener {
     }
 
     override fun onPause() {
+        cancelPullUp()
         flushAutoRead()
         refreshAnimator?.cancel()
         if (::binding.isInitialized) binding.btnRefresh.rotation = 0f
@@ -495,6 +501,81 @@ class MainActivity : BaseActivity(), FeedListener {
         if (autoReadIds.isEmpty()) return
         graph.settings.markAllRead(autoReadIds)
         autoReadIds.clear()
+    }
+
+    /** Pulling up past the end of the feed marks every remaining unread story read. */
+    private fun attachPullUpMarkRead() {
+        binding.pullMarkReadHint.compoundDrawableTintList = accentTint
+        binding.feedList.touchObserver = { event -> handlePullUpTouch(event) }
+    }
+
+    private fun handlePullUpTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pullUpTracking = hasUnreadStories()
+                pullUpLastY = event.y
+                pullUpTracker.reset()
+                updatePullMarkReadHint()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> cancelPullUp()
+            MotionEvent.ACTION_MOVE -> {
+                if (!pullUpTracking) return
+                if (event.pointerCount > 1) {
+                    cancelPullUp()
+                    return
+                }
+                val delta = pullUpLastY - event.y
+                pullUpLastY = event.y
+                val atBottom = !binding.feedList.canScrollVertically(1)
+                pullUpTracker.move(delta, atBottom && hasUnreadStories())
+                updatePullMarkReadHint()
+            }
+            MotionEvent.ACTION_UP -> {
+                val trigger = pullUpTracking && pullUpTracker.shouldTrigger(
+                    !binding.feedList.canScrollVertically(1) && hasUnreadStories()
+                )
+                cancelPullUp()
+                if (trigger) markRemainingRead()
+            }
+            MotionEvent.ACTION_CANCEL -> cancelPullUp()
+        }
+    }
+
+    private fun hasUnreadStories(): Boolean = vm.ui.value.hasUnreadOnPage
+
+    private fun updatePullMarkReadHint() {
+        if (!::binding.isInitialized) return
+        val progress = pullUpTracker.progress
+        val hint = binding.pullMarkReadHint
+        if (progress <= 0f) {
+            hint.visibility = View.GONE
+            return
+        }
+        hint.visibility = View.VISIBLE
+        hint.text = getString(
+            if (pullUpTracker.ready) R.string.release_mark_read else R.string.pull_mark_read
+        )
+        hint.alpha = 0.35f + 0.65f * progress
+        hint.translationY = dp(12f) * (1f - progress)
+    }
+
+    private fun cancelPullUp() {
+        pullUpTracking = false
+        pullUpTracker.reset()
+        updatePullMarkReadHint()
+    }
+
+    private fun markRemainingRead() {
+        // Include IDs already queued by scroll auto-read so Undo restores them too.
+        val pending = autoReadIds.toList()
+        autoReadIds.clear()
+        val marked = vm.markAllVisibleRead(pending)
+        if (marked.isEmpty()) return
+        Snackbar.make(
+            binding.root,
+            R.string.marked_remaining_read,
+            Snackbar.LENGTH_LONG,
+        ).setAction(R.string.undo) { vm.restoreUnread(marked) }.show()
     }
 
     // ---------- FeedListener ----------
