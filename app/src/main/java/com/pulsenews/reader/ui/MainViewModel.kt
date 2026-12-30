@@ -293,6 +293,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recompute()
     }
 
+    /** Switch to the next/previous category page from a horizontal swipe. */
+    fun swipeCategory(direction: Int) {
+        val state = _ui.value
+        val target = CategoryPaging.next(
+            current = state.category,
+            categories = state.categories,
+            hasPriority = state.hasPriority,
+            direction = direction,
+        ) ?: return
+        setCategory(target)
+    }
+
     fun setSourceFilter(id: String, name: String) {
         srcFilter = id
         srcFilterName = name

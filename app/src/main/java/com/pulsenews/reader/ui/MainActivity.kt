@@ -116,6 +116,7 @@ class MainActivity : BaseActivity(), FeedListener {
         attachSwipeActions()
         attachAutoReadOnScroll()
         attachPullUpMarkRead()
+        setupCategorySwipe()
         setupButtons()
         setupSearch()
         setupBackHandler()
@@ -146,6 +147,15 @@ class MainActivity : BaseActivity(), FeedListener {
         refreshAnimator?.cancel()
         refreshAnimator = null
         super.onDestroy()
+    }
+
+    private fun setupCategorySwipe() {
+        val edge = dp(20f)
+        binding.categorySwipeLayout.canStartSwipe = { x, y ->
+            val root = binding.categorySwipeLayout
+            x <= edge || x >= root.width - edge || y <= binding.chipScroll.bottom
+        }
+        binding.categorySwipeLayout.onSwipe = { direction -> vm.swipeCategory(direction) }
     }
 
     private fun setupButtons() {
@@ -335,31 +345,44 @@ class MainActivity : BaseActivity(), FeedListener {
         chipsSignature = signature
         val container = binding.chipContainer
         container.removeAllViews()
+        var selectedChip: View? = null
+        fun addCategory(text: String, selected: Boolean, onClick: () -> Unit) {
+            val chip = categoryChip(text, selected, onClick)
+            if (selected) selectedChip = chip
+            container.addView(chip)
+        }
         if (state.srcFilter.isNotEmpty()) {
             container.addView(filterChip(state.srcFilterName.ifBlank { state.srcFilter }) {
                 vm.clearSourceFilter()
             })
         }
-        container.addView(categoryChip(getString(R.string.all), state.category == "all") {
+        addCategory(getString(R.string.all), state.category == "all") {
             vm.setCategory("all")
-        })
-        container.addView(categoryChip(getString(R.string.unread), state.category == "unread") {
+        }
+        addCategory(getString(R.string.unread), state.category == "unread") {
             vm.setCategory("unread")
-        })
+        }
         if (state.category != "unread" && state.category != "saved") {
             container.addView(categoryChip(getString(R.string.unread_only), state.unreadOnly) {
                 vm.setUnreadOnly(!state.unreadOnly)
             })
         }
         if (state.hasPriority) {
-            container.addView(categoryChip(getString(R.string.prio_chip), state.category == "priority") {
+            addCategory(getString(R.string.prio_chip), state.category == "priority") {
                 vm.setCategory("priority")
-            })
+            }
         }
         state.categories.forEach { cat ->
-            container.addView(categoryChip(categoryLabel(this, cat), state.category == cat) {
+            addCategory(categoryLabel(this, cat), state.category == cat) {
                 vm.setCategory(cat)
-            })
+            }
+        }
+        selectedChip?.let { chip ->
+            container.post {
+                val target = (chip.left - (binding.chipScroll.width - chip.width) / 2)
+                    .coerceAtLeast(0)
+                binding.chipScroll.smoothScrollTo(target, 0)
+            }
         }
     }
 
